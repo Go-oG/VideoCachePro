@@ -17,10 +17,10 @@ object ProxyCacheUtils {
 
     const val MAX_ARRAY_PREVIEW = 16
 
-    fun getSupportMime(url: String?): String? {
+    fun getSupportMime(url: String): String {
         val mimes = MimeTypeMap.getSingleton()
         val extension = MimeTypeMap.getFileExtensionFromUrl(url)
-        return if (TextUtils.isEmpty(extension)) null else mimes.getMimeTypeFromExtension(extension)
+        return if (TextUtils.isEmpty(extension)) "" else mimes.getMimeTypeFromExtension(extension)?:""
     }
 
     fun assertBuffer(buffer: ByteArray?, offset: Long, length: Int) {

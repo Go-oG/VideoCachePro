@@ -78,4 +78,8 @@ class Config(cacheRoot: File? = null,
         return File(cacheRoot, fileNameGenerator.generate(url))
     }
 
+    companion object{
+        private const val DEFAULT_MAX_SIZE = (512 * 1024 * 1024).toLong()
+    }
+
 }

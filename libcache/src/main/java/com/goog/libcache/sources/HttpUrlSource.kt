@@ -1,201 +1,197 @@
-package com.goog.libcache.sources;
+package com.goog.libcache.sources
 
-import android.text.TextUtils;
+import android.text.TextUtils
+import com.goog.libcache.headers.DefaultHeadersInjector
+import com.goog.libcache.headers.HeaderInjector
+import com.goog.libcache.model.CacheException
+import com.goog.libcache.model.SourceInfo
+import com.goog.libcache.sourcestorage.SourceInfoStorage
+import com.goog.libcache.sourcestorage.SourceInfoStorageFactory
+import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.utils.ProxyCacheUtils
+import com.goog.libcache.utils.ProxyCacheUtils.close
+import java.io.BufferedInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.InterruptedIOException
+import java.net.HttpURLConnection
+import java.net.URL
 
-import com.goog.libcache.model.CacheException;
-import com.goog.libcache.model.SourceInfo;
-import com.goog.libcache.utils.ProxyCacheUtils;
+class HttpUrlSource : Source {
+    private val sourceInfoStorage: SourceInfoStorage
+    private val headerInjector: HeaderInjector
 
-import java.io.BufferedInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InterruptedIOException;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.Map;
+    private var sourceInfo: SourceInfo
 
-import static java.net.HttpURLConnection.HTTP_MOVED_PERM;
-import static java.net.HttpURLConnection.HTTP_MOVED_TEMP;
-import static java.net.HttpURLConnection.HTTP_OK;
-import static java.net.HttpURLConnection.HTTP_PARTIAL;
-import static java.net.HttpURLConnection.HTTP_SEE_OTHER;
+    private var inputStream: InputStream? = null
 
-public class HttpUrlSource implements Source {
+    private var connection: HttpURLConnection? = null
 
-    private static final int MAX_REDIRECTS = 5;
-    private final SourceInfoStorage sourceInfoStorage;
-    private final HeaderInjector headerInjector;
-    private SourceInfo sourceInfo;
-    private HttpURLConnection connection;
-    private InputStream inputStream;
 
-    public HttpUrlSource(String url) {
-        this(url, SourceInfoStorageFactory.newEmptySourceInfoStorage());
+    @JvmOverloads
+    constructor(url: String,
+                sourceInfoStorage: SourceInfoStorage = SourceInfoStorageFactory.newEmptySourceInfoStorage()) :
+            this(url, sourceInfoStorage, DefaultHeadersInjector())
+
+    constructor(url: String, sourceInfoStorage: SourceInfoStorage, headerInjector: HeaderInjector?) {
+        this.sourceInfoStorage = sourceInfoStorage
+        this.headerInjector = checkNotNull(headerInjector)
+        val sourceInfo = sourceInfoStorage.getInfo(url)
+        this.sourceInfo = sourceInfo ?: SourceInfo(url, Int.MIN_VALUE.toLong(), ProxyCacheUtils.getSupportMime(url))
     }
 
-    public HttpUrlSource(String url, SourceInfoStorage sourceInfoStorage) {
-        this(url, sourceInfoStorage, new EmptyHeadersInjector());
+    constructor(source: HttpUrlSource) {
+        sourceInfo = source.sourceInfo
+        sourceInfoStorage = source.sourceInfoStorage
+        headerInjector = source.headerInjector
     }
 
-    public HttpUrlSource(String url, SourceInfoStorage sourceInfoStorage, HeaderInjector headerInjector) {
-        this.sourceInfoStorage = checkNotNull(sourceInfoStorage);
-        this.headerInjector = checkNotNull(headerInjector);
-        SourceInfo sourceInfo = sourceInfoStorage.get(url);
-        this.sourceInfo = sourceInfo != null ? sourceInfo :
-                new SourceInfo(url, Integer.MIN_VALUE, ProxyCacheUtils.getSupposablyMime(url));
-    }
-
-    public HttpUrlSource(HttpUrlSource source) {
-        this.sourceInfo = source.sourceInfo;
-        this.sourceInfoStorage = source.sourceInfoStorage;
-        this.headerInjector = source.headerInjector;
-    }
-
-    @Override
-    public synchronized long length() throws
-                                      CacheException {
-        if (sourceInfo.length == Integer.MIN_VALUE) {
-            fetchContentInfo();
+    @Synchronized
+    override fun length(): Long {
+        if (sourceInfo.length.compareTo(Int.MIN_VALUE) == 0) {
+            fetchContentInfo()
         }
-        return sourceInfo.length;
+        return sourceInfo.length
     }
 
-    @Override
-    public void open(long offset) throws
-                                  CacheException {
+    override fun open(offset: Long) {
         try {
-            connection = openConnection(offset, -1);
-            String mime = connection.getContentType();
-            inputStream = new BufferedInputStream(connection.getInputStream(), DEFAULT_BUFFER_SIZE);
-            long length = readSourceAvailableBytes(connection, offset, connection.getResponseCode());
-            this.sourceInfo = new SourceInfo(sourceInfo.url, length, mime);
-            this.sourceInfoStorage.put(sourceInfo.url, sourceInfo);
-        } catch (IOException e) {
-            throw new CacheException("Error opening connection for " + sourceInfo.url + " with offset " + offset, e);
+            connection = openConnection(offset, -1)
+            val mime = connection!!.contentType
+            inputStream = BufferedInputStream(connection!!.inputStream, DEFAULT_BUFFER_SIZE)
+            val length = readSourceAvailableBytes(connection, offset, connection!!.responseCode)
+            sourceInfo = SourceInfo(sourceInfo.url, length, mime)
+            sourceInfoStorage.putInfo(sourceInfo.url, sourceInfo)
+        } catch (e: IOException) {
+            throw CacheException("Error opening connection for " + sourceInfo.url + " with offset " + offset, e)
         }
     }
 
-    private long readSourceAvailableBytes(HttpURLConnection connection, long offset, int responseCode) throws IOException {
-        long contentLength = getContentLength(connection);
-        return responseCode == HTTP_OK ? contentLength
-                : responseCode == HTTP_PARTIAL ? contentLength + offset : sourceInfo.length;
+    private fun readSourceAvailableBytes(connection: HttpURLConnection?, offset: Long, responseCode: Int): Long {
+        val contentLength = getContentLength(connection)
+        return if (responseCode == HttpURLConnection.HTTP_OK) contentLength else if (responseCode == HttpURLConnection.HTTP_PARTIAL) contentLength + offset else sourceInfo.length
     }
 
-    private long getContentLength(HttpURLConnection connection) {
-        String contentLengthValue = connection.getHeaderField("Content-Length");
-        return contentLengthValue == null ? -1 : Long.parseLong(contentLengthValue);
+    private fun getContentLength(connection: HttpURLConnection?): Long {
+        val contentLengthValue = connection!!.getHeaderField("Content-Length")
+        return contentLengthValue?.toLong() ?: -1
     }
 
-    @Override
-    public void close() throws
-                        CacheException {
+    override fun close() {
         if (connection != null) {
             try {
-                connection.disconnect();
-            } catch (NullPointerException | IllegalArgumentException e) {
-                String message = "Wait... but why? WTF!? " +
+                connection!!.disconnect()
+            } catch (e: NullPointerException) {
+                val message = "Wait... but why? WTF!? " +
                         "Really shouldn't happen any more after fixing https://github.com/danikula/AndroidVideoCache/issues/43. " +
                         "If you read it on your device log, please, notify me danikula@gmail.com or create issue here " +
-                        "https://github.com/danikula/AndroidVideoCache/issues.";
-                throw new RuntimeException(message, e);
-            } catch (ArrayIndexOutOfBoundsException e) {
-                LOG.error("Error closing connection correctly. Should happen only on Android L. " +
+                        "https://github.com/danikula/AndroidVideoCache/issues."
+                throw RuntimeException(message, e)
+            } catch (e: IllegalArgumentException) {
+                val message = "Wait... but why? WTF!? " +
+                        "Really shouldn't happen any more after fixing https://github.com/danikula/AndroidVideoCache/issues/43. " +
+                        "If you read it on your device log, please, notify me danikula@gmail.com or create issue here " +
+                        "https://github.com/danikula/AndroidVideoCache/issues."
+                throw RuntimeException(message, e)
+            } catch (e: ArrayIndexOutOfBoundsException) {
+                LogUtil.e("Error closing connection correctly. Should happen only on Android L. " +
                         "If anybody know how to fix it, please visit https://github.com/danikula/AndroidVideoCache/issues/88. " +
-                        "Until good solution is not know, just ignore this issue :(", e);
+                        "Until good solution is not know, just ignore this issue :(", e)
             }
         }
     }
 
-    @Override
-    public int read(byte[] buffer) throws
-                                   CacheException {
+    @Throws(CacheException::class)
+    override fun read(buffer: ByteArray): Int {
         if (inputStream == null) {
-            throw new CacheException("Error reading data from " + sourceInfo.url + ": connection is absent!");
+            throw CacheException("Error reading data from " + sourceInfo.url + ": connection is absent!")
         }
-        try {
-            return inputStream.read(buffer, 0, buffer.length);
-        } catch (InterruptedIOException e) {
-            throw new InterruptedCacheException("Reading source " + sourceInfo.url + " is interrupted", e);
-        } catch (IOException e) {
-            throw new CacheException("Error reading data from " + sourceInfo.url, e);
+        return try {
+            inputStream!!.read(buffer, 0, buffer.size)
+        } catch (e: InterruptedIOException) {
+            throw CacheException("Reading source " + sourceInfo.url + " is interrupted", e)
+        } catch (e: IOException) {
+            throw CacheException("Error reading data from " + sourceInfo.url, e)
         }
     }
 
-    private void fetchContentInfo() throws
-                                    CacheException {
-        LOG.debug("Read content info from " + sourceInfo.url);
-        HttpURLConnection urlConnection = null;
-        InputStream inputStream = null;
+    private fun fetchContentInfo() {
+        LogUtil.d("Read content info from " + sourceInfo.url)
+        var urlConnection: HttpURLConnection? = null
+        var inputStream: InputStream? = null
         try {
-            urlConnection = openConnection(0, 10000);
-            long length = getContentLength(urlConnection);
-            String mime = urlConnection.getContentType();
-            inputStream = urlConnection.getInputStream();
-            this.sourceInfo = new SourceInfo(sourceInfo.url, length, mime);
-            this.sourceInfoStorage.put(sourceInfo.url, sourceInfo);
-            LOG.debug("Source info fetched: " + sourceInfo);
-        } catch (IOException e) {
-            LOG.error("Error fetching info from " + sourceInfo.url, e);
+            urlConnection = openConnection(0, 10000)
+            val length = getContentLength(urlConnection)
+            val mime = urlConnection.contentType
+            inputStream = urlConnection.inputStream
+            sourceInfo = SourceInfo(sourceInfo.url, length, mime)
+            sourceInfoStorage.putInfo(sourceInfo.url, sourceInfo)
+            LogUtil.d("Source info fetched: $sourceInfo")
+        } catch (e: IOException) {
+            LogUtil.e("Error fetching info from " + sourceInfo.url, e)
         } finally {
-            ProxyCacheUtils.close(inputStream);
-            if (urlConnection != null) {
-                urlConnection.disconnect();
-            }
+            close(inputStream)
+            urlConnection?.disconnect()
         }
     }
 
-    private HttpURLConnection openConnection(long offset, int timeout) throws IOException,
-                                                                              CacheException {
-        HttpURLConnection connection;
-        boolean redirected;
-        int redirectCount = 0;
-        String url = this.sourceInfo.url;
+    private fun openConnection(offset: Long, timeout: Int): HttpURLConnection {
+        var connection: HttpURLConnection
+        var redirected: Boolean
+        var redirectCount = 0
+        var url = sourceInfo.url
         do {
-            LOG.debug("Open connection " + (offset > 0 ? " with offset " + offset : "") + " to " + url);
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            injectCustomHeaders(connection, url);
+            LogUtil.d("Open connection " + (if (offset > 0) " with offset $offset" else "") + " to " + url)
+            connection = URL(url).openConnection() as HttpURLConnection
+            injectCustomHeaders(connection, url)
             if (offset > 0) {
-                connection.setRequestProperty("Range", "bytes=" + offset + "-");
+                connection.setRequestProperty("Range", "bytes=$offset-")
             }
             if (timeout > 0) {
-                connection.setConnectTimeout(timeout);
-                connection.setReadTimeout(timeout);
+                connection.connectTimeout = timeout
+                connection.readTimeout = timeout
             }
-            int code = connection.getResponseCode();
-            redirected = code == HTTP_MOVED_PERM || code == HTTP_MOVED_TEMP || code == HTTP_SEE_OTHER;
+            val code = connection.responseCode
+            redirected =
+                code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_SEE_OTHER
             if (redirected) {
-                url = connection.getHeaderField("Location");
-                redirectCount++;
-                connection.disconnect();
+                url = connection.getHeaderField("Location")
+                redirectCount++
+                connection.disconnect()
             }
             if (redirectCount > MAX_REDIRECTS) {
-                throw new CacheException("Too many redirects: " + redirectCount);
+                throw CacheException("Too many redirects: $redirectCount")
             }
-        } while (redirected);
-        return connection;
+        } while (redirected)
+        return connection
     }
 
-    private void injectCustomHeaders(HttpURLConnection connection, String url) {
-        Map<String, String> extraHeaders = headerInjector.addHeaders(url);
-        for (Map.Entry<String, String> header : extraHeaders.entrySet()) {
-            connection.setRequestProperty(header.getKey(), header.getValue());
+    private fun injectCustomHeaders(connection: HttpURLConnection, url: String) {
+        val extraHeaders = headerInjector.addHeaders(url)
+        extraHeaders?.let {
+            for ((key, value) in it) {
+                connection.setRequestProperty(key, value)
+            }
         }
     }
 
-    public synchronized String getMime() throws
-                                         CacheException {
-        if (TextUtils.isEmpty(sourceInfo.mime)) {
-            fetchContentInfo();
+    @get:Throws(CacheException::class)
+    @get:Synchronized
+    val mime: String
+        get() {
+            if (TextUtils.isEmpty(sourceInfo.mime)) {
+                fetchContentInfo()
+            }
+            return sourceInfo.mime
         }
-        return sourceInfo.mime;
+    val url: String
+        get() = sourceInfo.url
+
+    override fun toString(): String {
+        return "HttpUrlSource{sourceInfo='$sourceInfo}"
     }
 
-    public String getUrl() {
-        return sourceInfo.url;
-    }
-
-    @Override
-    public String toString() {
-        return "HttpUrlSource{sourceInfo='" + sourceInfo + "}";
+    companion object {
+        private const val MAX_REDIRECTS = 5
     }
 }

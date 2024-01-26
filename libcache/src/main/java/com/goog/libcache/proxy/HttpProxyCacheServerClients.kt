@@ -1,23 +1,26 @@
 package com.goog.libcache.proxy
 
 import android.os.Handler
+import android.os.Looper
 import android.os.Message
-import com.danikula.videocache.file.FileCache
 import com.goog.libcache.Config
+import com.goog.libcache.cache.FileCache
+import com.goog.libcache.http.GetRequest
+import com.goog.libcache.listeners.CacheListener
+import com.goog.libcache.sources.HttpUrlSource
 import java.io.File
-import java.io.IOException
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
-internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
+ class HttpProxyCacheServerClients(url: String?, config: Config?) {
     private val clientsCount = AtomicInteger(0)
     private val url: String
 
     @Volatile
     private var proxyCache: HttpProxyCache? = null
-    private val listeners: MutableList<CacheListener?> = CopyOnWriteArrayList<CacheListener?>()
+    private val listeners: MutableList<CacheListener> = CopyOnWriteArrayList()
     private val uiCacheListener: CacheListener
     private val config: Config
 
@@ -27,7 +30,6 @@ internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
         uiCacheListener = UiListenerHandler(url, listeners)
     }
 
-    @Throws(CacheException::class, IOException::class)
     fun processRequest(request: GetRequest, socket: Socket) {
         startProcessRequest()
         try {
@@ -39,7 +41,6 @@ internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
     }
 
     @Synchronized
-    @Throws(CacheException::class)
     private fun startProcessRequest() {
         proxyCache = if (proxyCache == null) newHttpProxyCache() else proxyCache
     }
@@ -52,7 +53,7 @@ internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
         }
     }
 
-    fun registerCacheListener(cacheListener: CacheListener?) {
+    fun registerCacheListener(cacheListener: CacheListener) {
         listeners.add(cacheListener)
     }
 
@@ -74,7 +75,6 @@ internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
         return clientsCount.get()
     }
 
-    @Throws(CacheException::class)
     private fun newHttpProxyCache(): HttpProxyCache {
         val source = HttpUrlSource(url, config.sourceInfoStorage, config.headerInjector)
         val cache = FileCache(config.generateCacheFile(url), config.diskUsage)
@@ -83,18 +83,18 @@ internal class HttpProxyCacheServerClients(url: String?, config: Config?) {
         return httpProxyCache
     }
 
-    private class UiListenerHandler(private val url: String, listeners: List<CacheListener?>) :
+    private class UiListenerHandler(private val url: String, listeners: List<CacheListener>) :
         Handler(Looper.getMainLooper()), CacheListener {
-        private val listeners: List<CacheListener?>
+        private val listeners: List<CacheListener>
 
         init {
             this.listeners = listeners
         }
 
-        override fun onCacheUpdate(file: File, url: String, percentsAvailable: Int) {
+        override fun onCacheUpdate(cacheFile: File, url: String, percentsAvailable: Int) {
             val message = obtainMessage()
             message.arg1 = percentsAvailable
-            message.obj = file
+            message.obj = cacheFile
             sendMessage(message)
         }
 

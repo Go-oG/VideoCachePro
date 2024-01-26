@@ -24,7 +24,7 @@ class DatabaseSourceInfoStorage(context: Context?) : SQLiteOpenHelper(context, "
         throw IllegalStateException("Should not be called. There is no any migration")
     }
 
-    override fun get(url: String?): SourceInfo? {
+    override fun getInfo(url: String): SourceInfo? {
         Intrinsics.checkNotNull(url)
         var cursor: Cursor? = null
         return try {
@@ -37,9 +37,9 @@ class DatabaseSourceInfoStorage(context: Context?) : SQLiteOpenHelper(context, "
         }
     }
 
-    override fun put(url: String?, sourceInfo: SourceInfo?) {
+    override fun putInfo(url: String, sourceInfo: SourceInfo) {
         checkAllNotNull(url, sourceInfo)
-        val sourceInfoFromDb = get(url)
+        val sourceInfoFromDb = getInfo(url)
         val exist = sourceInfoFromDb != null
         val contentValues = convert(sourceInfo)
         if (exist) {
@@ -47,6 +47,10 @@ class DatabaseSourceInfoStorage(context: Context?) : SQLiteOpenHelper(context, "
         } else {
             writableDatabase.insert(TABLE, null, contentValues)
         }
+    }
+
+    override fun deleteInfo(url: String) {
+
     }
 
     override fun release() {

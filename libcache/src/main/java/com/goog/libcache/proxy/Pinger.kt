@@ -2,13 +2,14 @@ package com.goog.libcache.proxy
 
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.sources.HttpUrlSource
+import com.goog.libcache.utils.CheckUtil.checkArgument
+import com.goog.libcache.utils.LogUtil
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.Socket
 import java.net.URI
 import java.net.URISyntaxException
-import java.util.Arrays
 import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -39,11 +40,11 @@ internal class Pinger(host: String?, port: Int) {
                     return true
                 }
             } catch (e: TimeoutException) {
-                LOG.warn("Error pinging server (attempt: $attempts, timeout: $timeout). ")
+                LogUtil.w("Error pinging server (attempt: $attempts, timeout: $timeout). ")
             } catch (e: InterruptedException) {
-                LOG.error("Error pinging server due to unexpected error", e)
+                LogUtil.e("Error pinging server due to unexpected error", e)
             } catch (e: ExecutionException) {
-                LOG.error("Error pinging server due to unexpected error", e)
+                LogUtil.e("Error pinging server due to unexpected error", e)
             }
             attempts++
             timeout *= 2
@@ -51,12 +52,12 @@ internal class Pinger(host: String?, port: Int) {
         val error = String.format(Locale.US, "Error pinging server (attempts: %d, max timeout: %d). " +
                 "If you see this message, please, report at https://github.com/danikula/AndroidVideoCache/issues/134. " +
                 "Default proxies are: %s", attempts, timeout / 2, defaultProxies)
-        LOG.error(error, CacheException(error))
+        LogUtil.e(error, CacheException(error))
         return false
     }
 
     private val defaultProxies: List<Proxy>
-        private get() = try {
+        get() = try {
             val defaultProxySelector = ProxySelector.getDefault()
             defaultProxySelector.select(URI(pingUrl))
         } catch (e: URISyntaxException) {
@@ -83,11 +84,11 @@ internal class Pinger(host: String?, port: Int) {
             source.open(0)
             val response = ByteArray(expectedResponse.size)
             source.read(response)
-            val pingOk = Arrays.equals(expectedResponse, response)
-            LOG.info("Ping response: `" + String(response) + "`, pinged? " + pingOk)
+            val pingOk = expectedResponse.contentEquals(response)
+            LogUtil.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
             pingOk
         } catch (e: CacheException) {
-            LOG.error("Error reading ping response", e)
+            LogUtil.e("Error reading ping response", e)
             false
         } finally {
             source.close()
@@ -95,10 +96,9 @@ internal class Pinger(host: String?, port: Int) {
     }
 
     private val pingUrl: String
-        private get() = String.format(Locale.US, "http://%s:%d/%s", host, port, PING_REQUEST)
+        get() = String.format(Locale.US, "http://%s:%d/%s", host, port, PING_REQUEST)
 
     private inner class PingCallable : Callable<Boolean> {
-        @Throws(Exception::class)
         override fun call(): Boolean {
             return pingServer()
         }

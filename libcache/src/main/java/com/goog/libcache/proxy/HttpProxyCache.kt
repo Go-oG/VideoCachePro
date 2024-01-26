@@ -38,7 +38,7 @@ class HttpProxyCache(private val source: HttpUrlSource, val cache: FileCache) : 
     }
 
     private fun newResponseHeaders(request: GetRequest): String {
-        val mime: String = source.getMime()
+        val mime: String = source.mime
         val mimeKnown = !TextUtils.isEmpty(mime)
         val length: Long = if (cache.isCompleted()) cache.available() else source.length()
         val lengthKnown = length >= 0
