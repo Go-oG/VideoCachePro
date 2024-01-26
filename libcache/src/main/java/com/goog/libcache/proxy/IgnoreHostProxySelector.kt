@@ -5,19 +5,18 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
-import java.util.Arrays
 
-internal class IgnoreHostProxySelector(defaultProxySelector: ProxySelector?, hostToIgnore: String?, portToIgnore: Int) :
-    ProxySelector() {
-    private val defaultProxySelector: ProxySelector
-    private val hostToIgnore: String
-    private val portToIgnore: Int
+ class IgnoreHostProxySelector(defaultProxySelector: ProxySelector?, hostToIgnore: String?, portToIgnore: Int) :
+     ProxySelector() {
+     private val defaultProxySelector: ProxySelector
+     private val hostToIgnore: String
+     private val portToIgnore: Int
 
-    init {
-        this.defaultProxySelector = checkNotNull(defaultProxySelector)
-        this.hostToIgnore = checkNotNull(hostToIgnore)
-        this.portToIgnore = portToIgnore
-    }
+     init {
+         this.defaultProxySelector = checkNotNull(defaultProxySelector)
+         this.hostToIgnore = checkNotNull(hostToIgnore)
+         this.portToIgnore = portToIgnore
+     }
 
     override fun select(uri: URI): List<Proxy> {
         val ignored = hostToIgnore == uri.host && portToIgnore == uri.port
@@ -29,7 +28,7 @@ internal class IgnoreHostProxySelector(defaultProxySelector: ProxySelector?, hos
     }
 
     companion object {
-        private val NO_PROXY_LIST = Arrays.asList(Proxy.NO_PROXY)
+        private val NO_PROXY_LIST = listOf(Proxy.NO_PROXY)
         fun install(hostToIgnore: String?, portToIgnore: Int) {
             val defaultProxySelector = getDefault()
             val ignoreHostProxySelector: ProxySelector =

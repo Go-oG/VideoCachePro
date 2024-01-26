@@ -1,8 +1,8 @@
-package com.goog.libcache.sourcestorage
+package com.goog.libcache.infoprovider
 
 import com.goog.libcache.model.SourceInfo
 
-interface SourceInfoStorage {
+interface SourceInfoProvider {
 
     fun getInfo(url: String): SourceInfo?
 
@@ -11,4 +11,5 @@ interface SourceInfoStorage {
     fun deleteInfo(url: String)
 
     fun release()
+
 }

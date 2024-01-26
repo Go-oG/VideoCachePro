@@ -1,4 +1,4 @@
-package com.goog.libcache.diskUsage
+package com.goog.libcache.diskusage
 
 import com.goog.libcache.utils.FileUtil
 import com.goog.libcache.utils.LogUtil

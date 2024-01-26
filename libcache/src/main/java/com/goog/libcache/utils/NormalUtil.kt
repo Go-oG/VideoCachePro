@@ -10,9 +10,8 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
-import java.util.Arrays
 
-object ProxyCacheUtils {
+object NormalUtil {
     const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
     const val MAX_ARRAY_PREVIEW = 16
@@ -20,7 +19,7 @@ object ProxyCacheUtils {
     fun getSupportMime(url: String): String {
         val mimes = MimeTypeMap.getSingleton()
         val extension = MimeTypeMap.getFileExtensionFromUrl(url)
-        return if (TextUtils.isEmpty(extension)) "" else mimes.getMimeTypeFromExtension(extension)?:""
+        return if (TextUtils.isEmpty(extension)) "" else mimes.getMimeTypeFromExtension(extension) ?: ""
     }
 
     fun assertBuffer(buffer: ByteArray?, offset: Long, length: Int) {
@@ -39,7 +38,7 @@ object ProxyCacheUtils {
         return preview
     }
 
-    fun encode(url: String?): String {
+    fun encode(url: String): String {
         return try {
             URLEncoder.encode(url, "utf-8")
         } catch (e: UnsupportedEncodingException) {
@@ -47,7 +46,7 @@ object ProxyCacheUtils {
         }
     }
 
-    fun decode(url: String?): String {
+    fun decode(url: String): String {
         return try {
             URLDecoder.decode(url, "utf-8")
         } catch (e: UnsupportedEncodingException) {
@@ -65,7 +64,6 @@ object ProxyCacheUtils {
         }
     }
 
-    @JvmStatic
     fun computeMD5(string: String): String {
         return try {
             val messageDigest = MessageDigest.getInstance("MD5")
@@ -75,6 +73,8 @@ object ProxyCacheUtils {
             throw IllegalStateException(e)
         }
     }
+
+
 
     private fun bytesToHexString(bytes: ByteArray): String {
         val sb = StringBuffer()

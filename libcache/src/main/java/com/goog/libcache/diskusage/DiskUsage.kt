@@ -1,7 +1,6 @@
-package com.goog.libcache.diskUsage
+package com.goog.libcache.diskusage
 
 import java.io.File
-import java.io.IOException
 
 interface DiskUsage {
 

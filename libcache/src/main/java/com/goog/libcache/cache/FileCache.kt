@@ -1,6 +1,6 @@
 package com.goog.libcache.cache
 
-import com.goog.libcache.diskUsage.DiskUsage
+import com.goog.libcache.diskusage.DiskUsage
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.utils.FileUtil.makeDir
 import java.io.File

@@ -4,8 +4,8 @@ import com.goog.libcache.cache.Cache
 import com.goog.libcache.sources.Source
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.utils.LogUtil
-import com.goog.libcache.utils.ProxyCacheUtils
-import com.goog.libcache.utils.ProxyCacheUtils.assertBuffer
+import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.NormalUtil.assertBuffer
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
@@ -107,7 +107,7 @@ open class ProxyCache(private val source: Source, private val cache: Cache) {
             offset = cache.available()
             source.open(offset)
             sourceAvailable = source.length()
-            val buffer = ByteArray(ProxyCacheUtils.DEFAULT_BUFFER_SIZE)
+            val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
             var readBytes: Int
             while (source.read(buffer).also { readBytes = it } != -1) {
                 synchronized(stopLock) {

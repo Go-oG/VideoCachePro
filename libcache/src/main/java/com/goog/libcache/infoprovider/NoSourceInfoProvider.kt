@@ -1,8 +1,8 @@
-package com.goog.libcache.sourcestorage
+package com.goog.libcache.infoprovider
 
 import com.goog.libcache.model.SourceInfo
 
-class NoSourceInfoStorage : SourceInfoStorage {
+class NoSourceInfoProvider : SourceInfoProvider {
     override fun getInfo(url: String): SourceInfo? {
         return null
     }

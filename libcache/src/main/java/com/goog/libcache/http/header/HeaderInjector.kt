@@ -1,4 +1,4 @@
-package com.goog.libcache.headers
+package com.goog.libcache.http.header
 
 interface HeaderInjector {
 

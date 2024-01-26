@@ -5,7 +5,7 @@ import android.os.Looper
 import android.os.Message
 import com.goog.libcache.Config
 import com.goog.libcache.cache.FileCache
-import com.goog.libcache.http.GetRequest
+import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.sources.HttpUrlSource
 import java.io.File
@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
- class HttpProxyCacheServerClients(url: String?, config: Config?) {
+ class ProxyCacheServerClients(url: String?, config: Config?) {
     private val clientsCount = AtomicInteger(0)
     private val url: String
 
@@ -30,11 +30,11 @@ import kotlin.concurrent.Volatile
         uiCacheListener = UiListenerHandler(url, listeners)
     }
 
-    fun processRequest(request: GetRequest, socket: Socket) {
+    fun processRequest(request: LocalRequest) {
         startProcessRequest()
         try {
             clientsCount.incrementAndGet()
-            proxyCache!!.processRequest(request, socket)
+            proxyCache!!.processRequest(request)
         } finally {
             finishProcessRequest()
         }
@@ -76,7 +76,7 @@ import kotlin.concurrent.Volatile
     }
 
     private fun newHttpProxyCache(): HttpProxyCache {
-        val source = HttpUrlSource(url, config.sourceInfoStorage, config.headerInjector)
+        val source = HttpUrlSource(url, config.sourceInfoProvider, config.headerInjector)
         val cache = FileCache(config.generateCacheFile(url), config.diskUsage)
         val httpProxyCache = HttpProxyCache(source, cache)
         httpProxyCache.registerCacheListener(uiCacheListener)

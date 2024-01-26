@@ -1,52 +1,58 @@
 package com.goog.libcache
 
-import com.goog.libcache.diskUsage.DiskUsage
+import com.goog.libcache.diskusage.DiskUsage
 import com.goog.libcache.file.DefaultFileNameGenerator
-import com.goog.libcache.diskUsage.UnlimitedDiskUsage
+import com.goog.libcache.diskusage.UnlimitedDiskUsage
 import com.goog.libcache.file.FileNameGenerator
-import com.goog.libcache.headers.DefaultHeadersInjector
-import com.goog.libcache.headers.HeaderInjector
-import com.goog.libcache.sourcestorage.DatabaseSourceInfoStorage
-import com.goog.libcache.sourcestorage.SourceInfoStorage
+import com.goog.libcache.http.client.DefaultHttpClient
+import com.goog.libcache.http.client.HttpClient
+import com.goog.libcache.http.header.DefaultHeadersInjector
+import com.goog.libcache.http.header.HeaderInjector
+import com.goog.libcache.infoprovider.DatabaseSourceInfoProvider
+import com.goog.libcache.infoprovider.SourceInfoProvider
+import com.goog.libcache.listeners.ErrorListener
+import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.ContextUtil
 import java.io.File
+import java.util.regex.Pattern
 
 class Config(cacheRoot: File? = null,
              fileNameGenerator: FileNameGenerator? = null,
              diskUsage: DiskUsage? = null,
-             sourceInfoStorage: SourceInfoStorage? = null,
-             headerInjector: HeaderInjector? = null) {
+             sourceInfoProvider: SourceInfoProvider? = null,
+             headerInjector: HeaderInjector? = null,
+             httpClient: HttpClient? = null,
+             threadCount: Int? = null,
+             socketMaxConnectCount: Int? = null,
+             errorListener: ErrorListener? = null) {
     val cacheRoot: File
     val fileNameGenerator: FileNameGenerator
     val diskUsage: DiskUsage
-    val sourceInfoStorage: SourceInfoStorage
+    val sourceInfoProvider: SourceInfoProvider
     val headerInjector: HeaderInjector
+    val httpClient: HttpClient
+    val threadCount: Int
+    val socketMaxConnectCount: Int
+    val errorListener: ErrorListener?
 
     init {
-        if (cacheRoot == null) {
-            this.cacheRoot = obtainCacheRoot()
+        this.httpClient = httpClient ?: DefaultHttpClient()
+        this.cacheRoot = cacheRoot ?: obtainCacheRoot()
+        this.fileNameGenerator = fileNameGenerator ?: DefaultFileNameGenerator()
+        this.diskUsage = diskUsage ?: UnlimitedDiskUsage()
+        this.sourceInfoProvider = sourceInfoProvider ?: DatabaseSourceInfoProvider(ContextUtil.getApp())
+        this.headerInjector = headerInjector ?: DefaultHeadersInjector()
+        this.errorListener = errorListener
+
+        if (threadCount != null && threadCount > 3) {
+            this.threadCount = threadCount
         } else {
-            this.cacheRoot = cacheRoot
+            this.threadCount = 8
         }
-        if (fileNameGenerator == null) {
-            this.fileNameGenerator = DefaultFileNameGenerator()
+        if (socketMaxConnectCount != null && socketMaxConnectCount > 3) {
+            this.socketMaxConnectCount = socketMaxConnectCount
         } else {
-            this.fileNameGenerator = fileNameGenerator
-        }
-        if (diskUsage == null) {
-            this.diskUsage = UnlimitedDiskUsage()
-        } else {
-            this.diskUsage = diskUsage
-        }
-        if (sourceInfoStorage == null) {
-            this.sourceInfoStorage = DatabaseSourceInfoStorage(ContextUtil.getApp())
-        } else {
-            this.sourceInfoStorage = sourceInfoStorage
-        }
-        if (headerInjector == null) {
-            this.headerInjector = DefaultHeadersInjector()
-        } else {
-            this.headerInjector = headerInjector
+            this.socketMaxConnectCount = 8
         }
     }
 
@@ -78,8 +84,22 @@ class Config(cacheRoot: File? = null,
         return File(cacheRoot, fileNameGenerator.generate(url))
     }
 
-    companion object{
-        private const val DEFAULT_MAX_SIZE = (512 * 1024 * 1024).toLong()
+    fun notifyError(error: ProxyError) {
+        errorListener?.onError(error)
     }
+
+    companion object {
+        private const val DEFAULT_MAX_SIZE = (512 * 1024 * 1024).toLong()
+
+        const val PROXY_URL_ORIGIN_PATH="originPath"
+        ///"[R,r]ange:[ ]?bytes=(\\d+)-(\\d*)"
+        // 这里第一个使用的是＋ 因此客户端请求必须要有起始位置(后续考虑使用字符串解析优化)
+        val RANGE_HEADER_PATTERN = Pattern.compile("[R,r]ange:[ ]?bytes=(\\d+)-(\\d*)")
+
+        val URL_PATTERN = Pattern.compile("GET /$PROXY_URL_ORIGIN_PATH\\?=$(.*) HTTP")
+
+
+    }
+
 
 }

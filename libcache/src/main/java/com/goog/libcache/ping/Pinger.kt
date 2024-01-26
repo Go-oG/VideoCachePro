@@ -1,4 +1,4 @@
-package com.goog.libcache.proxy
+package com.goog.libcache.ping
 
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.sources.HttpUrlSource
@@ -49,9 +49,7 @@ internal class Pinger(host: String?, port: Int) {
             attempts++
             timeout *= 2
         }
-        val error = String.format(Locale.US, "Error pinging server (attempts: %d, max timeout: %d). " +
-                "If you see this message, please, report at https://github.com/danikula/AndroidVideoCache/issues/134. " +
-                "Default proxies are: %s", attempts, timeout / 2, defaultProxies)
+        val error = String.format("Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s", attempts, timeout / 2, defaultProxies)
         LogUtil.e(error, CacheException(error))
         return false
     }

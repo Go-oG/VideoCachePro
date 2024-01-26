@@ -1,15 +1,15 @@
 package com.goog.libcache.sources
 
 import android.text.TextUtils
-import com.goog.libcache.headers.DefaultHeadersInjector
-import com.goog.libcache.headers.HeaderInjector
+import com.goog.libcache.http.header.DefaultHeadersInjector
+import com.goog.libcache.http.header.HeaderInjector
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.model.SourceInfo
-import com.goog.libcache.sourcestorage.SourceInfoStorage
-import com.goog.libcache.sourcestorage.SourceInfoStorageFactory
+import com.goog.libcache.infoprovider.SourceInfoProvider
+import com.goog.libcache.infoprovider.SourceInfoStorageFactory
 import com.goog.libcache.utils.LogUtil
-import com.goog.libcache.utils.ProxyCacheUtils
-import com.goog.libcache.utils.ProxyCacheUtils.close
+import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.NormalUtil.close
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -18,7 +18,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class HttpUrlSource : Source {
-    private val sourceInfoStorage: SourceInfoStorage
+    private val sourceInfoProvider: SourceInfoProvider
     private val headerInjector: HeaderInjector
 
     private var sourceInfo: SourceInfo
@@ -30,19 +30,19 @@ class HttpUrlSource : Source {
 
     @JvmOverloads
     constructor(url: String,
-                sourceInfoStorage: SourceInfoStorage = SourceInfoStorageFactory.newEmptySourceInfoStorage()) :
-            this(url, sourceInfoStorage, DefaultHeadersInjector())
+                sourceInfoProvider: SourceInfoProvider = SourceInfoStorageFactory.newEmptySourceInfoStorage()) :
+            this(url, sourceInfoProvider, DefaultHeadersInjector())
 
-    constructor(url: String, sourceInfoStorage: SourceInfoStorage, headerInjector: HeaderInjector?) {
-        this.sourceInfoStorage = sourceInfoStorage
+    constructor(url: String, sourceInfoProvider: SourceInfoProvider, headerInjector: HeaderInjector?) {
+        this.sourceInfoProvider = sourceInfoProvider
         this.headerInjector = checkNotNull(headerInjector)
-        val sourceInfo = sourceInfoStorage.getInfo(url)
-        this.sourceInfo = sourceInfo ?: SourceInfo(url, Int.MIN_VALUE.toLong(), ProxyCacheUtils.getSupportMime(url))
+        val sourceInfo = sourceInfoProvider.getInfo(url)
+        this.sourceInfo = sourceInfo ?: SourceInfo(url, Int.MIN_VALUE.toLong(), NormalUtil.getSupportMime(url))
     }
 
     constructor(source: HttpUrlSource) {
         sourceInfo = source.sourceInfo
-        sourceInfoStorage = source.sourceInfoStorage
+        sourceInfoProvider = source.sourceInfoProvider
         headerInjector = source.headerInjector
     }
 
@@ -61,7 +61,7 @@ class HttpUrlSource : Source {
             inputStream = BufferedInputStream(connection!!.inputStream, DEFAULT_BUFFER_SIZE)
             val length = readSourceAvailableBytes(connection, offset, connection!!.responseCode)
             sourceInfo = SourceInfo(sourceInfo.url, length, mime)
-            sourceInfoStorage.putInfo(sourceInfo.url, sourceInfo)
+            sourceInfoProvider.putInfo(sourceInfo.url, sourceInfo)
         } catch (e: IOException) {
             throw CacheException("Error opening connection for " + sourceInfo.url + " with offset " + offset, e)
         }
@@ -125,7 +125,7 @@ class HttpUrlSource : Source {
             val mime = urlConnection.contentType
             inputStream = urlConnection.inputStream
             sourceInfo = SourceInfo(sourceInfo.url, length, mime)
-            sourceInfoStorage.putInfo(sourceInfo.url, sourceInfo)
+            sourceInfoProvider.putInfo(sourceInfo.url, sourceInfo)
             LogUtil.d("Source info fetched: $sourceInfo")
         } catch (e: IOException) {
             LogUtil.e("Error fetching info from " + sourceInfo.url, e)

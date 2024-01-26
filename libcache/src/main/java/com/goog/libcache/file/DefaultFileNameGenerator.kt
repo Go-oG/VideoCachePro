@@ -1,7 +1,7 @@
 package com.goog.libcache.file
 
 import android.text.TextUtils
-import com.goog.libcache.utils.ProxyCacheUtils.computeMD5
+import com.goog.libcache.utils.NormalUtil.computeMD5
 
 class DefaultFileNameGenerator : FileNameGenerator {
     override fun generate(url: String): String {

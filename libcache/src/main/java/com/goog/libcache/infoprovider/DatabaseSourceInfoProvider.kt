@@ -1,4 +1,4 @@
-package com.goog.libcache.sourcestorage
+package com.goog.libcache.infoprovider
 
 import android.content.ContentValues
 import android.content.Context
@@ -9,8 +9,8 @@ import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.utils.CheckUtil.checkAllNotNull
 import kotlin.jvm.internal.Intrinsics
 
-class DatabaseSourceInfoStorage(context: Context?) : SQLiteOpenHelper(context, "AndroidVideoCache.db", null, 1),
-    SourceInfoStorage {
+class DatabaseSourceInfoProvider(context: Context?) : SQLiteOpenHelper(context, "AndroidVideoCache.db", null, 1),
+    SourceInfoProvider {
     init {
         Intrinsics.checkNotNull(context)
     }
