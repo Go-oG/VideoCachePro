@@ -49,10 +49,10 @@ class LocalRequest(val socket: Socket, val url: String, val range: ByteRange) {
 
     companion object {
 
-        public fun fromSocket(socket: Socket): LocalRequest {
-            val pair = parse(socket.getInputStream())
-            return LocalRequest(socket, pair.first, pair.second)
-        }
+         fun fromSocket(socket: Socket): LocalRequest {
+             val pair = parse(socket.getInputStream())
+             return LocalRequest(socket, pair.first, pair.second)
+         }
 
         private fun parse(inputStream: InputStream?): Pair<String, ByteRange> {
             val reader = BufferedReader(InputStreamReader(inputStream, "UTF-8"))
