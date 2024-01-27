@@ -1,4 +1,4 @@
-package com.goog.libcache.cache
+package com.goog.libcache.core.cache
 
 import com.goog.libcache.diskusage.DiskUsage
 import com.goog.libcache.model.CacheException
@@ -13,7 +13,7 @@ class FileCache(var file: File, val diskUsage: DiskUsage) : Cache {
 
     init {
         try {
-            val directory = file.parentFile
+            val directory = file.parentFile!!
             makeDir(directory)
             val completed = file.exists()
             this.file = if (completed) file else File(file.parentFile, file.name + TEMP_POSTFIX)
@@ -32,28 +32,30 @@ class FileCache(var file: File, val diskUsage: DiskUsage) : Cache {
         }
     }
 
+    override fun getFile() = file
+
     @Synchronized
     override fun read(buffer: ByteArray, offset: Long, length: Int): Int {
         return try {
             dataFile.seek(offset)
             dataFile.read(buffer, 0, length)
         } catch (e: IOException) {
-            val format = "Error reading %d bytes with offset %d from file[%d bytes] to buffer[%d bytes]"
+            val format =
+                "Error reading %d bytes with offset %d from file[%d bytes] to buffer[%d bytes]"
             throw CacheException(String.format(format, length, offset, available(), buffer.size), e)
         }
     }
 
-    @Synchronized
-    override fun append(data: ByteArray, length: Int) {
+    override fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int) {
         try {
             if (isCompleted()) {
                 throw CacheException("Error append cache: cache file $file is completed!")
             }
-            dataFile.seek(available())
-            dataFile.write(data, 0, length)
+            dataFile.seek(writeOffset)
+            dataFile.write(buffer, offset, length)
         } catch (e: IOException) {
             val format = "Error writing %d bytes to %s from buffer with size %d"
-            throw CacheException(String.format(format, length, dataFile, data.size), e)
+            throw CacheException(String.format(format, length, dataFile, buffer.size), e)
         }
     }
 

@@ -1,5 +1,9 @@
 package com.goog.libcache
 
+import com.goog.libcache.core.processor.DefaultRequestProcessorFactory
+import com.goog.libcache.core.processor.RequestProcessorFactory
+import com.goog.libcache.core.server.AbstractProxyCacheServer
+import com.goog.libcache.core.server.ProxyCacheServer
 import com.goog.libcache.diskusage.DiskUsage
 import com.goog.libcache.file.DefaultFileNameGenerator
 import com.goog.libcache.diskusage.UnlimitedDiskUsage
@@ -16,15 +20,19 @@ import com.goog.libcache.utils.ContextUtil
 import java.io.File
 import java.util.regex.Pattern
 
-class Config(cacheRoot: File? = null,
-             fileNameGenerator: FileNameGenerator? = null,
-             diskUsage: DiskUsage? = null,
-             sourceInfoProvider: SourceInfoProvider? = null,
-             headerInjector: HeaderInjector? = null,
-             httpClient: HttpClient? = null,
-             threadCount: Int? = null,
-             socketMaxConnectCount: Int? = null,
-             errorListener: ErrorListener? = null) {
+class Config(
+    cacheRoot: File? = null,
+    fileNameGenerator: FileNameGenerator? = null,
+    diskUsage: DiskUsage? = null,
+    sourceInfoProvider: SourceInfoProvider? = null,
+    headerInjector: HeaderInjector? = null,
+    httpClient: HttpClient? = null,
+    threadCount: Int? = null,
+    socketMaxConnectCount: Int? = null,
+    errorListener: ErrorListener? = null,
+    maxRedirectCount: Int? = null,
+    requestProcessorFactory: RequestProcessorFactory? = null
+) {
     val cacheRoot: File
     val fileNameGenerator: FileNameGenerator
     val diskUsage: DiskUsage
@@ -34,15 +42,20 @@ class Config(cacheRoot: File? = null,
     val threadCount: Int
     val socketMaxConnectCount: Int
     val errorListener: ErrorListener?
+    val maxRedirectCount: Int
+    val requestProcessorFactory: RequestProcessorFactory
 
     init {
         this.httpClient = httpClient ?: DefaultHttpClient()
         this.cacheRoot = cacheRoot ?: obtainCacheRoot()
         this.fileNameGenerator = fileNameGenerator ?: DefaultFileNameGenerator()
         this.diskUsage = diskUsage ?: UnlimitedDiskUsage()
-        this.sourceInfoProvider = sourceInfoProvider ?: DatabaseSourceInfoProvider(ContextUtil.getApp())
+        this.sourceInfoProvider =
+            sourceInfoProvider ?: DatabaseSourceInfoProvider(ContextUtil.getApp())
         this.headerInjector = headerInjector ?: DefaultHeadersInjector()
+        this.requestProcessorFactory = requestProcessorFactory ?: DefaultRequestProcessorFactory()
         this.errorListener = errorListener
+
 
         if (threadCount != null && threadCount > 3) {
             this.threadCount = threadCount
@@ -53,6 +66,11 @@ class Config(cacheRoot: File? = null,
             this.socketMaxConnectCount = socketMaxConnectCount
         } else {
             this.socketMaxConnectCount = 8
+        }
+        if (maxRedirectCount != null && maxRedirectCount > 0 && maxRedirectCount < 20) {
+            this.maxRedirectCount = maxRedirectCount
+        } else {
+            this.maxRedirectCount = 5
         }
     }
 
@@ -84,22 +102,20 @@ class Config(cacheRoot: File? = null,
         return File(cacheRoot, fileNameGenerator.generate(url))
     }
 
+    fun generateHeader(url: String): Map<String, String>? {
+        return headerInjector.addHeaders(url)
+    }
+
     fun notifyError(error: ProxyError) {
         errorListener?.onError(error)
     }
 
     companion object {
         private const val DEFAULT_MAX_SIZE = (512 * 1024 * 1024).toLong()
+        const val PROXY_URL_ORIGIN_PATH = "originPath"
 
-        const val PROXY_URL_ORIGIN_PATH="originPath"
-        ///"[R,r]ange:[ ]?bytes=(\\d+)-(\\d*)"
-        // 这里第一个使用的是＋ 因此客户端请求必须要有起始位置(后续考虑使用字符串解析优化)
-        val RANGE_HEADER_PATTERN = Pattern.compile("[R,r]ange:[ ]?bytes=(\\d+)-(\\d*)")
-
-        val URL_PATTERN = Pattern.compile("GET /$PROXY_URL_ORIGIN_PATH\\?=$(.*) HTTP")
 
 
     }
-
 
 }

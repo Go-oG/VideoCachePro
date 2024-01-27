@@ -2,8 +2,6 @@ package com.goog.libcache.http
 
 import android.annotation.SuppressLint
 import android.text.TextUtils
-import com.goog.libcache.Config.Companion.RANGE_HEADER_PATTERN
-import com.goog.libcache.Config.Companion.URL_PATTERN
 import com.goog.libcache.model.ByteRange
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.NormalUtil
@@ -14,19 +12,25 @@ import java.lang.String.format
 import java.lang.UnsupportedOperationException
 import java.net.Socket
 
-class LocalRequest(val socket: Socket, val url: String, val range: ByteRange) {
+class LocalRequest(
+    val socket: Socket,
+    val url: String,
+    val method: String,
+    val range: ByteRange,
+    val contentType: String,
+    val headers: Map<String, String>
+) {
 
-    override fun toString(): String {
-        return "LocalRequest:$url range:$range"
-    }
-
-    val partial: Boolean
-        get() {
+    val partial: Boolean get() {
             if (range.start > 0) {
                 return true
             }
             return range.end > range.start
         }
+
+    fun isGET(): Boolean {
+        return method.equals("GET", ignoreCase = true)
+    }
 
     @SuppressLint("DefaultLocale")
     fun buildResponseHeader(mime: String?, totalLength: Long): String {
@@ -39,67 +43,36 @@ class LocalRequest(val socket: Socket, val url: String, val range: ByteRange) {
             .append(if (partial) "HTTP/1.1 206 PARTIAL CONTENT\n" else "HTTP/1.1 200 OK\n")
             .append("Accept-Ranges: bytes\n")
             .append(if (lengthKnown) format("Content-Length: %d\n", contentLength) else "")
-            .append(if (addRange) format("Content-Range: bytes %d-%d/%d\n", range.start, totalLength - 1,
-                    totalLength) else "")
+            .append(
+                if (addRange) format(
+                    "Content-Range: bytes %d-%d/%d\n", range.start, totalLength - 1,
+                    totalLength
+                ) else ""
+            )
             .append(if (mimeKnown) format("Content-Type: %s\n", mime) else "")
             .append("\n") // headers end
             .toString()
     }
 
-
-    companion object {
-
-         fun fromSocket(socket: Socket): LocalRequest {
-             val pair = parse(socket.getInputStream())
-             return LocalRequest(socket, pair.first, pair.second)
-         }
-
-        private fun parse(inputStream: InputStream?): Pair<String, ByteRange> {
-            val reader = BufferedReader(InputStreamReader(inputStream, "UTF-8"))
-            val stringRequest = StringBuilder()
-            var line: String?
-            while (!TextUtils.isEmpty(reader.readLine().also { line = it })) {
-                stringRequest.append(line).append('\n')
+    fun response(inputStream: InputStream, flush: Boolean) {
+        val out = socket.getOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var readBytes: Int
+        while (true) {
+            readBytes = inputStream.read(buffer, 0, buffer.size)
+            if (readBytes == -1) {
+                break
             }
-            val s = stringRequest.toString()
-            val range = parseRange(s)
-            val url = parseOriginUrl(s)
-            return Pair(url, range)
+            out.write(buffer, 0, readBytes)
         }
-
-        private fun parseRange(s: String): ByteRange {
-            val matcher = RANGE_HEADER_PATTERN.matcher(s)
-            if (matcher.find()) {
-                val startValue = matcher.group(1)!!
-                val endValue = matcher.group(2)
-                val start = startValue.trim().toLong()
-                var end = -1L
-                if (!endValue.isNullOrBlank()) {
-                    end = try {
-                        endValue.trim().toLong()
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        -1L
-                    }
-                }
-                return ByteRange(start, end, -1)
-            }
-
-            throw UnsupportedOperationException("Unsupported current quest\n$s")
+        if (flush) {
+            out.flush()
         }
+    }
 
-        private fun parseOriginUrl(s: String): String {
-            val matcher = URL_PATTERN.matcher(s)
-            if (matcher.find()) {
-                val url = matcher.group(1)
-                if (!url.isNullOrBlank()) {
-                    return NormalUtil.decode(url)
-                }
-            }
-            throw ProxyError(ProxyError.ERROR_PROCESS, "Not find origin request url")
 
-        }
-
+    override fun toString(): String {
+        return "LocalRequest:$url range:$range"
     }
 
 }

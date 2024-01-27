@@ -1,6 +1,18 @@
 package com.goog.libcache.model
 
-class HttpResponse(val code: Int, val headers: Map<String, String>, val body: HttpResponseBody?) {
+import com.goog.libcache.utils.HttpUtil.HTTP_MOVED_PERM
+import com.goog.libcache.utils.HttpUtil.HTTP_MOVED_TEMP
+import com.goog.libcache.utils.HttpUtil.HTTP_MULT_CHOICE
+import com.goog.libcache.utils.HttpUtil.HTTP_PERM_REDIRECT
+import com.goog.libcache.utils.HttpUtil.HTTP_SEE_OTHER
+import com.goog.libcache.utils.HttpUtil.HTTP_TEMP_REDIRECT
+import java.io.BufferedInputStream
+import java.io.BufferedReader
+import java.io.StringReader
+import java.io.StringWriter
+import java.nio.charset.Charset
+
+class HttpResponse(val code: Int, val headers: Map<String, String>, val body: HttpResponseBody) {
 
     val isSuccessful: Boolean
         get() = code in 200..299
@@ -12,10 +24,9 @@ class HttpResponse(val code: Int, val headers: Map<String, String>, val body: Ht
             HTTP_MOVED_PERM,
             HTTP_MOVED_TEMP,
             HTTP_SEE_OTHER -> true
+
             else -> false
         }
-
-
     val isSupportRangeRequest: Boolean
         get() {
             val s = headers["Accept-Ranges"] ?: headers["accept-ranges"]
@@ -23,13 +34,30 @@ class HttpResponse(val code: Int, val headers: Map<String, String>, val body: Ht
         }
 
 
-    companion object {
-        const val HTTP_TEMP_REDIRECT = 307
-        const val HTTP_PERM_REDIRECT = 308
-        const val HTTP_MULT_CHOICE = 300
-        const val HTTP_MOVED_PERM = 301
-        const val HTTP_MOVED_TEMP = 302
-        const val HTTP_SEE_OTHER = 303
-
+    fun string(): String {
+        val ins = body.inputStream
+        val reader = BufferedReader(ins.bufferedReader(Charsets.UTF_8))
+        val content = StringBuilder()
+        try {
+            var line = reader.readLine()
+            while (line != null) {
+                content.append(line)
+                line = reader.readLine()
+            }
+        } finally {
+            try {
+                reader.close()
+            }catch (_:Exception){
+            }
+            try {
+                ins.close()
+            }catch (_:Exception){
+            }
+        }
+        return content.toString()
     }
+
+
+    fun dispose() {}
+
 }

@@ -1,7 +1,8 @@
 package com.goog.libcache.ping
 
+import com.goog.libcache.Config
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.sources.HttpUrlSource
+import com.goog.libcache.core.source.HttpUrlSource
 import com.goog.libcache.utils.CheckUtil.checkArgument
 import com.goog.libcache.utils.LogUtil
 import java.io.IOException
@@ -17,7 +18,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-internal class Pinger(host: String?, port: Int) {
+internal class Pinger(host: String?, port: Int,val config: Config) {
     private val pingExecutor = Executors.newSingleThreadExecutor()
     private val host: String
     private val port: Int
@@ -73,13 +74,12 @@ internal class Pinger(host: String?, port: Int) {
         out.write(PING_RESPONSE.toByteArray())
     }
 
-    @Throws(CacheException::class)
     private fun pingServer(): Boolean {
         val pingUrl = pingUrl
-        val source = HttpUrlSource(pingUrl)
+        val source = HttpUrlSource(pingUrl,config)
         return try {
             val expectedResponse = PING_RESPONSE.toByteArray()
-            source.open(0)
+            source.open(0,-1)
             val response = ByteArray(expectedResponse.size)
             source.read(response)
             val pingOk = expectedResponse.contentEquals(response)

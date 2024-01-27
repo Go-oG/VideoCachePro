@@ -1,4 +1,4 @@
-package com.goog.libcache.proxy
+package com.goog.libcache.core.server
 
 import java.io.IOException
 import java.net.Proxy
