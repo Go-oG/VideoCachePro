@@ -5,6 +5,9 @@ import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.model.ByteRange
 import rawhttp.core.RawHttp
 import rawhttp.core.RawHttpHeaders
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.lang.StringBuilder
 import java.lang.UnsupportedOperationException
 import java.net.Socket
@@ -38,11 +41,38 @@ object HttpUtil {
         return res
     }
 
+    fun build200Response(content: String, mime: String): ByteArray {
+        val length = content.toByteArray().size
+        val header = RawHttpHeaders.newBuilder()
+            .with("Content-Type", mime)
+            .with("Content-Length", "$length")
+            .build()
+        var res = header.toString()
+        res = "HTTP/1.1 200 OK\r\n$res"
+        res += content
+        return res.toByteArray()
+    }
+
+    fun build206Response(content: InputStream, mime: String, start: Long, total: Long):ByteArray {
+        val data = IOUtil.toByteArray(content)
+        val range = ByteRange(start, start + data.size, total).buildResponseHeader()
+        val builder = StringBuilder()
+        builder.append("HTTP/1.1 206 Partial Content").append("\r\n")
+        builder.append("Content-Length: ").append(data.size).append("\r\n")
+        builder.append("${range.first}: ").append(range.second).append("\r\n")
+        builder.append("Content-Type: ").append(mime).append("\r\n").append("\r\n")
+
+        val buffer = ByteArrayOutputStream()
+        buffer.write(builder.toString().toByteArray())
+        buffer.write(data)
+        return buffer.toByteArray()
+    }
+
     fun build206Header(contentLength: Long, mime: String): String {
         val builder = StringBuilder()
         builder.append("HTTP/1.1 206 Partial Content").append("\r\n")
         builder.append("Content-Length: ").append(contentLength).append("\r\n")
-        builder.append("Content-Type: ").append(mime).append("\r\n")
+        builder.append("Content-Type: ").append(mime).append("\r\n").append("\r\n")
         return builder.toString()
     }
 
@@ -60,10 +90,10 @@ object HttpUtil {
             val pair=item.buildResponseHeader()
             builder.append("Content-Range: ").append(pair.second).append("\r\n")
             builder.append("\r\n")
+            builder.append(rs)
         }
         return builder.toString()
     }
-
 
     fun obtainProxyUrl(url: String, port: Int): String {
         val encodeUrl = Base64.encodeToString(url.toByteArray(), Base64.NO_PADDING)
@@ -143,7 +173,7 @@ object HttpUtil {
     )
 
     private fun randomString(length: Int = 8): String {
-        val builder = StringBuilder()
+        val builder = StringBuilder("----")
         for (i in 0 until length) {
             val index = random.nextInt(randomChars.size)
             builder.append(randomChars[index])

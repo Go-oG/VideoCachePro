@@ -7,6 +7,8 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.InputStream
+import java.io.StringBufferInputStream
 import java.util.concurrent.TimeUnit
 
 class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
@@ -40,7 +42,7 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    override fun headRequest(url: String, headers: Map<String, String>?): Map<String, String> {
+    override fun headRequest(url: String, headers: Map<String, String>?): HttpResponse {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
@@ -49,7 +51,7 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
         val call = client.newCall(builder.head().build())
         val response = call.execute()
-        return response.headers.toMap()
+        return convert(response)
     }
 
     override fun postRequest(url: String, forms: Map<String, String>?, headers: Map<String, String>?): HttpResponse {
@@ -72,11 +74,11 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
     private fun convert(response: Response): HttpResponse {
         val body = response.body
-        val resultBody: HttpResponseBody? = if (body != null) {
+        val resultBody: HttpResponseBody = if (body != null) {
             val contentType = body.contentType()?.toString() ?: ""
             HttpResponseBody(contentType, body.contentLength(), body.byteStream())
         } else {
-            null
+            HttpResponseBody("", 0, StringBufferInputStream(""))
         }
         return HttpResponse(response.code, response.headers.toMap(), resultBody)
     }

@@ -2,7 +2,7 @@ package com.goog.libcache.ping
 
 import com.goog.libcache.Config
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.core.source.HttpUrlSource
+import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.utils.CheckUtil.checkArgument
 import com.goog.libcache.utils.LogUtil
 import java.io.IOException

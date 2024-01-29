@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 rootProject.name = "VideoCachePro"
 include(":app")
 include(":libcache")
+include(":libdash")
+include(":libsmoothstream")

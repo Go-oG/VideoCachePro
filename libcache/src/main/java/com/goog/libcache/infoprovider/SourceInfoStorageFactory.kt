@@ -1,10 +1,10 @@
 package com.goog.libcache.infoprovider
 
-import android.content.Context
+import com.goog.libcache.utils.ContextUtil
 
 object SourceInfoStorageFactory {
-    fun newSourceInfoStorage(context: Context?): SourceInfoProvider {
-        return DatabaseSourceInfoProvider(context)
+    fun newSourceInfoStorage(): SourceInfoProvider {
+        return DatabaseSourceInfoProvider(ContextUtil.getApp())
     }
 
     fun newEmptySourceInfoStorage(): SourceInfoProvider {
