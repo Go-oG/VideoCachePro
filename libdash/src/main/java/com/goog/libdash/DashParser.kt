@@ -1,5 +1,7 @@
 package com.goog.libdash
 
+import android.net.Uri
+import android.util.Base64
 import com.goog.libdash.manifest.Attribute
 import com.goog.libdash.manifest.DashNode
 import org.xmlpull.v1.XmlPullParser
@@ -24,6 +26,8 @@ object DashParser {
         if (representationList.isEmpty()) {
             throw NullPointerException("Not found representation Node")
         }
+
+        ///处理representation节点的数据
         for (node in representationList) {
             val baseUrlNode = node.getChildByTag("BaseURL")
             val url = baseUrlNode?.value
@@ -34,6 +38,56 @@ object DashParser {
             baseUrlNode.value = mergeUrl(baseUrl, urlList, url)
         }
 
+        ///对于Dash清单 由于文件格式的多样性我们无法通过直接写死URL来实现代理
+        ///因此我们采取变通方法对位于representation之上的父节点移除所有的BaseURL
+        ///同时将原始域名地址编码后作为参数追加到URL后面
+        val removeSet = mutableSetOf<DashNode>()
+        for (item in representationList) {
+            var parent = item.parent
+            if (!removeSet.contains(parent)) {
+                while (parent != null) {
+                    parent.removeBaseUrlChild()
+                    removeSet.add(parent)
+                    parent = parent.parent
+                }
+            }
+        }
+
+        for (item in representationList) {
+            for (child in item.children) {
+                if (child.isBaseUrlNode()) {
+                    val url = child.value
+                    if (url.isNullOrBlank()) {
+                        continue
+                    }
+                    child.value = adjustUrl(url)
+                } else if (child.isSegmentTemplateNode()) {
+                    val initNode = child.getAttribute("initialization")
+                    val initUrl = initNode?.value
+                    if (initNode != null && !initUrl.isNullOrBlank()) {
+                        initNode.value = adjustUrl(initUrl)
+                    }
+
+                    val mediaNode = child.getAttribute("media")
+                    val mediaUrl = mediaNode?.value
+                    if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
+                        mediaNode.value = adjustUrl(mediaUrl)
+                    }
+                }
+            }
+        }
+
+        val mpdNode = if (root.name.equals("MPD", ignoreCase = true)) {
+            root
+        } else {
+            root.children.first()
+        }
+        val proxyBaseURLNode = DashNode()
+        proxyBaseURLNode.value = "http://127.0.0.1:$port/"
+        proxyBaseURLNode.name = "BaseURL"
+        proxyBaseURLNode.parent = mpdNode
+        mpdNode.children.add(0, proxyBaseURLNode)
+
         val writer = FileWriter(File("/Users/wzp/Desktop/testdash.xml"))
         val serializer = xmlParserFactory.newSerializer()
         serializer.setOutput(writer)
@@ -43,6 +97,60 @@ object DashParser {
         return writer.toString()
     }
 
+    private fun adjustUrl(url: String): String {
+        val uri = Uri.parse(url)
+
+        val scheme = uri.scheme
+        val authority = uri.authority
+
+        val ggg = Base64.encodeToString("$scheme://$authority".toByteArray(), Base64.NO_PADDING)
+
+        var realPath = uri.path!!
+        if (realPath.startsWith("/")) {
+            realPath = realPath.substring(1)
+        }
+
+        val qs = uri.queryParameterNames
+        realPath += if (qs.isNullOrEmpty()) {
+            "?origin=$ggg"
+        } else {
+            "&origin=$ggg"
+        }
+        realPath += "&useEncode=false"
+        return realPath
+    }
+
+    private fun handleRepresentationNode(node: DashNode, baseUrl: String) {
+        var urlList: List<String>? = null
+        val baseUrlNode = node.getChildByTag("BaseURL")
+        if (baseUrlNode != null) {
+            val url = baseUrlNode.value
+            if (url.isNullOrBlank() || url.startsWith("http")) {
+                return
+            }
+            urlList = findParentUrlList(node)
+            baseUrlNode.value = mergeUrl(baseUrl, urlList, url)
+        }
+        val templateNode = node.getChildByTag("SegmentTemplate")
+        if (templateNode != null) {
+            val media = templateNode.getAttribute("media")
+            if (media != null && media.value.isNotBlank() && !media.value.startsWith("http")) {
+                if (urlList == null) {
+                    urlList = findParentUrlList(node)
+                }
+                media.value = mergeUrl(baseUrl, urlList, media.value)
+            }
+            val initialization = templateNode.getAttribute("initialization")
+            if (initialization != null && initialization.value.isNotBlank() && !initialization.value.startsWith(
+                        "http")
+            ) {
+                if (urlList == null) {
+                    urlList = findParentUrlList(node)
+                }
+                initialization.value = mergeUrl(baseUrl, urlList, initialization.value)
+            }
+        }
+    }
 
     private fun mergeUrl(baseUrl: String, urlList: List<String>, subUrl: String): String {
         val tmpList = urlList.toMutableList()
