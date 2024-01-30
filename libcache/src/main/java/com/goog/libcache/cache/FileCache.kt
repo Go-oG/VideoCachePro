@@ -32,7 +32,7 @@ class FileCache(var file: File, val diskUsage: DiskUsage) : Cache {
         }
     }
 
-    override fun getFile() = file
+    override fun getCacheFile() = file
 
     @Synchronized
     override fun read(buffer: ByteArray, offset: Long, length: Int): Int {

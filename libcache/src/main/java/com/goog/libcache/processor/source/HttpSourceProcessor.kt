@@ -2,26 +2,21 @@ package com.goog.libcache.processor.source
 
 import com.goog.libcache.Config
 import com.goog.libcache.cache.Cache
-import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.source.Source
-import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import java.io.BufferedOutputStream
-import java.io.OutputStream
-import java.util.Locale
 
- class HttpSourceProcessor(config: Config, cache: Cache, source: Source) :
-    AbstractProcessor(config, cache, source) {
+class HttpSourceProcessor(config: Config, cacheImpl: Cache, sourceImpl: Source) :
+    AbstractProcessor(config, cacheImpl, sourceImpl) {
 
-    private var listener: CacheListener? = null
+    private var mListener: CacheListener? = null
 
     fun registerCacheListener(cacheListener: CacheListener?) {
-        listener = cacheListener
+        mListener = cacheListener
     }
 
     override fun onCachePercentChanged(percent: Int) {
-        listener?.run {
-            onCacheUpdate(cache.getFile(), source.getUrl(), percent)
+        mListener?.run {
+            onCacheUpdate(cacheImpl.getCacheFile(), sourceImpl.getSourceUrl(), percent)
         }
     }
 

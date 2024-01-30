@@ -2,7 +2,6 @@ package com.goog.libcache.source
 
 import android.text.TextUtils
 import com.goog.libcache.Config
-import com.goog.libcache.source.Source
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.model.ByteRange
@@ -72,7 +71,7 @@ class HttpUrlSource(val url: String, val config: Config) : Source {
         }
     }
 
-    override fun getUrl() = url
+    override fun getSourceUrl() = url
 
     override fun read(buffer: ByteArray): Int {
         if (inputStream == null) {

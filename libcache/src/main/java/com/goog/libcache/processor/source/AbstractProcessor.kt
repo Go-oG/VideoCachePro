@@ -11,7 +11,7 @@ import com.goog.libcache.utils.NormalUtil
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-abstract class AbstractProcessor(val config: Config, val cache: Cache, val source: Source) :
+abstract class AbstractProcessor(val config: Config, val cacheImpl: Cache, val sourceImpl: Source) :
     SourceProcessor {
 
     protected val wc = Object()
@@ -24,7 +24,7 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
 
     protected val cachePercent = AtomicInteger(-1)
 
-    protected var cacheListener: CacheListener? = null
+    protected var mCacheListener: CacheListener? = null
 
     @Volatile
     private var sourceReaderThread: Thread? = null
@@ -32,14 +32,14 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
     override fun read(buffer: ByteArray, offset: Long, length: Int): Int {
         NormalUtil.assertBuffer(buffer, offset, length)
 
-        while (cache.available() < offset + length && !stoppedFlag.get()) {
+        while (cacheImpl.available() < offset + length && !stoppedFlag.get()) {
             readSourceAsync()
             waitDatCacheAvailable()
             checkReadSourceErrorsCount()
         }
 
-        val read = cache.read(buffer, offset, length)
-        if (cache.isCompleted() && cachePercent.get() != 100) {
+        val read = cacheImpl.read(buffer, offset, length)
+        if (cacheImpl.isCompleted() && cachePercent.get() != 100) {
             cachePercent.set(100)
             onCachePercentChanged(100)
         }
@@ -49,31 +49,31 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
     @CallSuper
     override fun shutdown() {
         synchronized(stopLock) {
-            LogUtil.d("Shutdown proxy for $source")
+            LogUtil.d("Shutdown proxy for $sourceImpl")
             try {
                 stoppedFlag.set(true)
                 if (sourceReaderThread != null) {
                     sourceReaderThread!!.interrupt()
                 }
-                cache.close()
+                cacheImpl.close()
             } catch (e: CacheException) {
                 onError(e)
             }
         }
-        cacheListener = null
+        mCacheListener = null
     }
 
     override fun setCacheListener(cacheListener: CacheListener) {
-        this.cacheListener = cacheListener
+        this.mCacheListener = cacheListener
     }
 
     override fun removeCacheListener() {
-        this.cacheListener = null
+        this.mCacheListener = null
     }
 
-    override fun getSource() = source
+    override fun getSource() = sourceImpl
 
-    override fun getCache() = cache
+    override fun getCache() = cacheImpl
 
     protected fun checkReadSourceErrorsCount() {
         val errorsCount = readSourceErrorsCount.get()
@@ -88,8 +88,8 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
     private fun readSourceAsync() {
         var thread = sourceReaderThread
         val readingInProgress = thread != null && thread.state != Thread.State.TERMINATED
-        if (!stoppedFlag.get() && !cache.isCompleted() && !readingInProgress) {
-            thread = Thread(SourceReaderRunnable(), "Source reader for $source")
+        if (!stoppedFlag.get() && !cacheImpl.isCompleted() && !readingInProgress) {
+            thread = Thread(SourceReaderRunnable(), "Source reader for $sourceImpl")
             thread.start()
             sourceReaderThread = thread
         }
@@ -132,20 +132,20 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
         var sourceAvailable: Long = -1
         var writeOffset = 0L
         try {
-            writeOffset = cache.available()
-            source.open(writeOffset, -1)
-            sourceAvailable = source.length()
+            writeOffset = cacheImpl.available()
+            sourceImpl.open(writeOffset, -1)
+            sourceAvailable = sourceImpl.length()
             val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
             var readBytes: Int
             while (true) {
-                readBytes = source.read(buffer)
+                readBytes = sourceImpl.read(buffer)
                 if (readBytes == -1) {
                     break
                 }
                 if (isStopped()) {
                     return
                 }
-                cache.write(writeOffset, buffer, 0, readBytes)
+                cacheImpl.write(writeOffset, buffer, 0, readBytes)
                 writeOffset += readBytes
                 notifyNewCacheDataAvailable(writeOffset, sourceAvailable)
             }
@@ -167,8 +167,8 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
 
     protected fun tryComplete() {
         synchronized(stopLock) {
-            if (!isStopped() && cache.available() == source.length()) {
-                cache.complete()
+            if (!isStopped() && cacheImpl.available() == sourceImpl.length()) {
+                cacheImpl.complete()
             }
         }
     }
@@ -179,9 +179,9 @@ abstract class AbstractProcessor(val config: Config, val cache: Cache, val sourc
 
     protected fun closeSource() {
         try {
-            source.close()
+            sourceImpl.close()
         } catch (e: CacheException) {
-            onError(CacheException("Error closing source $source", e))
+            onError(CacheException("Error closing source $sourceImpl", e))
         }
     }
 

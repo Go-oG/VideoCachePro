@@ -9,7 +9,7 @@ interface Source {
 
     fun close()
 
-    fun getUrl(): String
+    fun getSourceUrl(): String
 
     fun length(): Long
 

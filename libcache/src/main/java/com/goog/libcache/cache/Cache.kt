@@ -6,7 +6,7 @@ interface Cache {
 
     fun available(): Long
 
-    fun getFile(): File
+    fun getCacheFile(): File
 
     fun read(buffer: ByteArray, offset: Long, length: Int): Int
 

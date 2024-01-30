@@ -8,6 +8,7 @@ import rawhttp.core.RawHttpHeaders
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.lang.IllegalArgumentException
 import java.lang.StringBuilder
 import java.lang.UnsupportedOperationException
 import java.net.Socket
@@ -96,6 +97,9 @@ object HttpUtil {
     }
 
     fun obtainProxyUrl(url: String, port: Int): String {
+        if(!url.startsWith("http")){
+            throw IllegalArgumentException("url must http start")
+        }
         val encodeUrl = Base64.encodeToString(url.toByteArray(), Base64.NO_PADDING)
         return "http://$HOST:$port/$encodeUrl"
     }
