@@ -16,7 +16,7 @@ class HttpSourceProcessor(config: Config, cacheImpl: Cache, sourceImpl: Source) 
 
     override fun onCachePercentChanged(percent: Int) {
         mListener?.run {
-            onCacheUpdate(cacheImpl.getCacheFile(), sourceImpl.getSourceUrl(), percent)
+            onCacheUpdate(cache.getCacheFile(), source.getSourceUrl(), percent)
         }
     }
 

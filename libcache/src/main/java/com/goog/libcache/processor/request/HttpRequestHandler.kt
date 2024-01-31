@@ -6,6 +6,7 @@ import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.processor.source.HttpSourceProcessor
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.model.ExtraInfo
+import com.goog.libcache.processor.source.SourceProcessor
 import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.util.Locale
@@ -75,9 +76,9 @@ open class HttpRequestHandler(url: String, config: Config) :
 
     protected fun isUseCache(request: LocalRequest): Boolean {
         val processor = sourceProcessor!!
-        val sourceLength: Long = processor.getSource().length()
+        val sourceLength: Long = processor.source.length()
         val sourceLengthKnown = sourceLength > 0
-        val cacheAvailable: Long = processor.getCache().available()
+        val cacheAvailable: Long = processor.cache.available()
         if (!sourceLengthKnown || !request.partial) {
             return true
         }
@@ -86,9 +87,9 @@ open class HttpRequestHandler(url: String, config: Config) :
 
     protected fun newResponseHeaders(request: LocalRequest): String {
         val processor = sourceProcessor!!
-        val length: Long = if (processor.getCache().isCompleted()) processor.getCache()
-            .available() else processor.getSource().length()
-        return request.buildResponseHeader(processor.getSource().mime(), length)
+        val length: Long = if (processor.cache.isCompleted()) processor.cache
+            .available() else processor.source.length()
+        return request.buildResponseHeader(processor.source.mime(), length)
     }
 
     protected fun responseWithCache(out: OutputStream, offset: Long) {

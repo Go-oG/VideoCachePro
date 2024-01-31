@@ -2,6 +2,7 @@ package com.goog.libdash
 
 import android.net.Uri
 import android.util.Base64
+import com.goog.libcache.utils.HttpUtil
 import com.goog.libdash.manifest.Attribute
 import com.goog.libdash.manifest.DashNode
 import org.xmlpull.v1.XmlPullParser
@@ -98,26 +99,14 @@ object DashParser {
     }
 
     private fun adjustUrl(url: String): String {
-        val uri = Uri.parse(url)
-
+        var proxyUrl=HttpUtil.obtainProxyUrl(url,4040)
+        val uri = Uri.parse(proxyUrl)
         val scheme = uri.scheme
         val authority = uri.authority
+        val ss="$scheme://$authority"
+        proxyUrl=proxyUrl.substring(ss.length)
 
-        val ggg = Base64.encodeToString("$scheme://$authority".toByteArray(), Base64.NO_PADDING)
-
-        var realPath = uri.path!!
-        if (realPath.startsWith("/")) {
-            realPath = realPath.substring(1)
-        }
-
-        val qs = uri.queryParameterNames
-        realPath += if (qs.isNullOrEmpty()) {
-            "?origin=$ggg"
-        } else {
-            "&origin=$ggg"
-        }
-        realPath += "&useEncode=false"
-        return realPath
+        return proxyUrl
     }
 
     private fun handleRepresentationNode(node: DashNode, baseUrl: String) {
