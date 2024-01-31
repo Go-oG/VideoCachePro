@@ -88,7 +88,7 @@ object DashParser {
         proxyBaseURLNode.parent = mpdNode
         mpdNode.children.add(0, proxyBaseURLNode)
 
-        val writer = FileWriter(File("/Users/wzp/Desktop/testdash.xml"))
+        val writer = StringWriter()
         val serializer = xmlParserFactory.newSerializer()
         serializer.setOutput(writer)
         root.fill(serializer)

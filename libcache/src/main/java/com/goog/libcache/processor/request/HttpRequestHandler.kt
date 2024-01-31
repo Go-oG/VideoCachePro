@@ -3,7 +3,6 @@ package com.goog.libcache.processor.request
 import com.goog.libcache.Config
 import com.goog.libcache.cache.FileCache
 import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.processor.source.SourceProcessor
 import com.goog.libcache.processor.source.HttpSourceProcessor
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.model.ExtraInfo
@@ -13,8 +12,8 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
-open class HttpRequestProcessor(url: String, config: Config) :
-    AbstractRequestProcessor(url, config) {
+open class HttpRequestHandler(url: String, config: Config) :
+    RequestHandler(url, config) {
 
     @Volatile
     private var sourceProcessor: SourceProcessor? = null

@@ -1,7 +1,7 @@
 package com.goog.libcache
 
-import com.goog.libcache.processor.DefaultRequestProcessorFactory
-import com.goog.libcache.processor.RequestProcessorFactory
+import com.goog.libcache.processor.request.DefaultRequestHandlerFactory
+import com.goog.libcache.processor.request.RequestHandlerFactory
 import com.goog.libcache.diskusage.DiskUsage
 import com.goog.libcache.diskusage.UnlimitedDiskUsage
 import com.goog.libcache.file.DefaultFileNameGenerator
@@ -56,6 +56,7 @@ interface ProxyCacheServer {
 
 
     class Builder {
+        var maxReadErrorCount: Int? = null
         var cacheRoot: File? = null
         var fileNameGenerator: FileNameGenerator? = null
         var diskUsage: DiskUsage? = null
@@ -66,7 +67,9 @@ interface ProxyCacheServer {
         var socketMaxConnectCount: Int? = null
         var errorListener: ErrorListener? = null
         var maxRedirectCount: Int? = null
-        var requestProcessorFactory: RequestProcessorFactory? = null
+
+        private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
+
 
         @OptIn(PackagePrivate::class)
         fun build(): ProxyCacheServer {
@@ -76,13 +79,27 @@ interface ProxyCacheServer {
             val disk = diskUsage ?: UnlimitedDiskUsage()
             val infoProvider = sourceInfoProvider ?: DatabaseSourceInfoProvider(ContextUtil.getApp())
             val header = headerInjector ?: DefaultHeadersInjector()
-            val processorFactory = requestProcessorFactory ?: DefaultRequestProcessorFactory()
+
+            val factoryList = if (handlerFactoryList.isEmpty()) {
+                listOf(DefaultRequestHandlerFactory())
+            } else {
+                handlerFactoryList.toList()
+            }
 
             val config = Config(
-                    fileRoot, nameGenerator, disk, infoProvider, header, client, threadCount ?: 8,
-                    socketMaxConnectCount ?: 12, errorListener, maxRedirectCount ?: 5,
-                    processorFactory)
+                    maxReadErrorCount ?: 2,
+                    threadCount ?: 8,
+                    socketMaxConnectCount ?: 12,
+                    maxRedirectCount ?: 5,
+                    fileRoot, nameGenerator, disk, infoProvider, header, client,
+                    factoryList, errorListener)
             return DefaultProxyCacheServer(config)
+        }
+
+        fun addRequestHandlerFactory(factory: RequestHandlerFactory): Builder {
+            handlerFactoryList.remove(factory)
+            handlerFactoryList.add(factory)
+            return this
         }
 
         private fun obtainCacheRoot(): File {
@@ -100,7 +117,6 @@ interface ProxyCacheServer {
                     e.printStackTrace()
                 }
             }
-
             file = context.cacheDir
             if (file == null) {
                 throw NullPointerException("Create cache root Dir Fail")

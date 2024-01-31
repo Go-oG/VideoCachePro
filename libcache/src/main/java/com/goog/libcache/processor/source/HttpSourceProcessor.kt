@@ -6,7 +6,7 @@ import com.goog.libcache.source.Source
 import com.goog.libcache.listeners.CacheListener
 
 class HttpSourceProcessor(config: Config, cacheImpl: Cache, sourceImpl: Source) :
-    AbstractProcessor(config, cacheImpl, sourceImpl) {
+    SourceProcessor(config, cacheImpl, sourceImpl) {
 
     private var mListener: CacheListener? = null
 

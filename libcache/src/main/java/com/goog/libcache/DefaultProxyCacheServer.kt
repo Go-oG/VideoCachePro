@@ -86,20 +86,14 @@ class DefaultProxyCacheServer(config: Config) : AbstractProxyCacheServer(config)
             return Uri.fromFile(cacheFile).toString()
         }
         if (isAlive()) {
-            val originUrl = NormalUtil.encode(url)
-            return String.format(
-                "http://%s:%d/proxy?$PROXY_URL_QUERY=%s",
-                PROXY_HOST,
-                port,
-                originUrl
-            )
+            return HttpUtil.obtainProxyUrl(url, port)
         }
         LogUtil.w("Server not alive，return origin url")
         return url
     }
 
     override fun parseProxyUrl(proxyUrl: String): String {
-        return proxyUrl
+        return HttpUtil.parseProxyUrl(proxyUrl)
     }
 
     override fun isAlive(): Boolean {

@@ -1,13 +1,12 @@
-package com.goog.libcache.processor.request
+package com.goog.libm3u8
 
 import android.util.Base64
 import com.goog.libcache.Config
 import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.ExtraInfo
-import com.goog.libcache.model.HttpResponse
+import com.goog.libcache.model.SourceInfo
+import com.goog.libcache.processor.request.MediaIndexFileHandler
 import com.goog.libcache.utils.HttpUtil
-import com.goog.libcache.utils.LogUtil
 
 import io.lindstrom.m3u8.model.MasterPlaylist
 import io.lindstrom.m3u8.model.MediaPlaylist
@@ -16,10 +15,15 @@ import io.lindstrom.m3u8.model.Variant
 import io.lindstrom.m3u8.parser.MasterPlaylistParser
 import io.lindstrom.m3u8.parser.MediaPlaylistParser
 import io.lindstrom.m3u8.parser.ParsingMode
+import java.util.Locale
 
 ///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestProcessor(url: String, config: Config) : AbstractMediaIndexFileProcessor(url, config) {
-
+class M3U8RequestHandler(url: String, config: Config) : MediaIndexFileHandler(url, config) {
+    private val m3u8TypeSet =
+        setOf("application/vnd.apple.mpegurl",
+                "application/x-mpegURL",
+                "application/x-mpegurl",
+                "audio.mpegurl")
     override fun process(request: LocalRequest, info: ExtraInfo) {
         val response = config.httpClient.getRequest(request.url, null, config.headerInjector.addHeaders(request.url))
 
@@ -131,5 +135,15 @@ class M3U8RequestProcessor(url: String, config: Config) : AbstractMediaIndexFile
         uri = Base64.encodeToString(url.encodeToByteArray(), Base64.NO_PADDING)
 
         return "http://127.0.0.1:$localPort/proxy?originPath=$uri"
+    }
+
+    private fun isM3u8Request1(request: LocalRequest): Boolean {
+        val url = request.url
+        return (url.endsWith(".m3u8", ignoreCase = true) || url.endsWith(".m3u", ignoreCase = true))
+    }
+
+    private fun isM3u8Request2(info: SourceInfo): Boolean {
+        val contentType = info.mime
+        return m3u8TypeSet.contains(contentType.lowercase(Locale.ROOT))
     }
 }

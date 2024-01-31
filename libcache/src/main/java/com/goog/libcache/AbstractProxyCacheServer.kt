@@ -2,8 +2,8 @@ package com.goog.libcache
 
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.processor.request.RequestProcessor
 import com.goog.libcache.model.ExtraInfo
+import com.goog.libcache.processor.request.RequestHandler
 import com.goog.libcache.utils.LogUtil
 import java.io.File
 import java.lang.Exception
@@ -13,20 +13,24 @@ import java.util.concurrent.ConcurrentHashMap
 abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
     private val lockObj = Object()
 
-    private val processorMap: MutableMap<String, RequestProcessor> = ConcurrentHashMap()
+    private val processorMap: MutableMap<String, RequestHandler> = ConcurrentHashMap()
 
     override fun dispatch(config: Config, request: LocalRequest, extraInfo: ExtraInfo) {
-        var processor = processorMap[request.url]
+        val processor = processorMap[request.url]
         if (processor != null) {
             processor.process(request, extraInfo)
             return
         }
-
-        processor = config.requestProcessorFactory.obtainProcessor(config, request)
-        if (!processor.oneOffHandleProcessor()) {
-            processorMap[request.url] = processor
+        for (factory in config.requestHandlerFactoryList) {
+            val handler = factory.obtainHandler(config, request)
+            if (handler != null && !handler.oneOffHandleProcessor()) {
+                processorMap[request.url] = handler
+            }
+            if (handler != null) {
+                handler.process(request, extraInfo)
+                break
+            }
         }
-        processor.process(request, extraInfo)
     }
 
     override fun addCacheListener(cacheListener: CacheListener, url: String?) {
@@ -123,7 +127,7 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
         return File(cacheDir, fileName)
     }
 
-    private fun getClients(url: String): RequestProcessor? {
+    private fun getClients(url: String): RequestHandler? {
         return processorMap[url]
     }
 

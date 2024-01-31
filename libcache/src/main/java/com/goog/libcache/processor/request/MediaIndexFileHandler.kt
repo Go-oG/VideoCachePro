@@ -6,7 +6,7 @@ import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.utils.LogUtil
 
-abstract class AbstractMediaIndexFileProcessor(url: String, config: Config) : AbstractRequestProcessor(url, config) {
+abstract class MediaIndexFileHandler(url: String, config: Config) : RequestHandler(url, config) {
     override fun process(request: LocalRequest, info: ExtraInfo) {
 
     }

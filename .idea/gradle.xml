@@ -12,6 +12,7 @@
             <option value="$PROJECT_DIR$/app" />
             <option value="$PROJECT_DIR$/libcache" />
             <option value="$PROJECT_DIR$/libdash" />
+            <option value="$PROJECT_DIR$/libm3u8" />
             <option value="$PROJECT_DIR$/libsmoothstream" />
           </set>
         </option>

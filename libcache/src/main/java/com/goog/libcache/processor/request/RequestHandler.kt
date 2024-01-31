@@ -5,35 +5,44 @@ import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
 import com.goog.libcache.Config
+import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
+import com.goog.libcache.model.ExtraInfo
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 
-abstract class AbstractRequestProcessor(val url: String, val config: Config) : RequestProcessor {
+abstract class RequestHandler(val url: String, val config: Config) {
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
+
     protected val uiCacheListener: CacheListener
 
     init {
         uiCacheListener = UiListenerHandler(url, listenerList)
     }
 
-    override fun addListener(listener: CacheListener) {
+    abstract fun process(request: LocalRequest, info: ExtraInfo)
+
+    ///当前处理着是否为一次性处理着
+    abstract fun oneOffHandleProcessor(): Boolean
+
+    abstract fun getClientsCount(): Int
+
+    open fun addListener(listener: CacheListener) {
         listenerList.remove(listener)
         listenerList.add(listener)
     }
 
-    override fun removeListener(listener: CacheListener) {
+    open fun removeListener(listener: CacheListener) {
         listenerList.remove(listener)
     }
 
-    override fun clearListener() {
+    open fun clearListener() {
         listenerList.clear()
     }
 
     @CallSuper
-    override fun shutdown() {
+    open fun shutdown() {
         listenerList.clear()
 
     }

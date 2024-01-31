@@ -3,9 +3,9 @@ package com.goog.libsmoothstream
 import com.goog.libcache.Config
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.model.ExtraInfo
-import com.goog.libcache.processor.request.AbstractRequestProcessor
+import com.goog.libcache.processor.request.RequestHandler
 
-class SSRequestProcessor(url: String, config: Config) : AbstractRequestProcessor(url, config) {
+class SSRequestHandler(url: String, config: Config) : RequestHandler(url, config) {
     override fun process(request: LocalRequest, info: ExtraInfo) {
 
     }

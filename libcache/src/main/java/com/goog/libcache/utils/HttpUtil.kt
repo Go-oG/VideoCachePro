@@ -1,5 +1,6 @@
 package com.goog.libcache.utils
 
+import android.net.Uri
 import android.util.Base64
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.model.ByteRange
@@ -97,15 +98,43 @@ object HttpUtil {
     }
 
     fun obtainProxyUrl(url: String, port: Int): String {
-        if(!url.startsWith("http")){
+        if (!url.startsWith("http")) {
             throw IllegalArgumentException("url must http start")
         }
-        val encodeUrl = Base64.encodeToString(url.toByteArray(), Base64.NO_PADDING)
-        return "http://$HOST:$port/$encodeUrl"
+        val uri = Uri.parse(url)
+        val authority = uri.authority
+        val ss = Base64.encodeToString("$authority".toByteArray(), Base64.NO_PADDING)
+        val builder = Uri.Builder()
+            .scheme("http")
+            .authority("127.0.0.1:$port")
+            .path(uri.path)
+            .query(uri.query)
+            .appendQueryParameter("oschemg", ss)
+
+        return builder.build().toString()
     }
 
     fun parseProxyUrl(proxyRequestUrl: String): String {
-        return String(Base64.decode(proxyRequestUrl.toByteArray(), Base64.NO_PADDING))
+        var url = proxyRequestUrl
+        if (!url.startsWith("http")) {
+            url = "http://127.0.0.1:8080/$url"
+        }
+        val uri = Uri.parse(url)
+        val origin = uri.getQueryParameter("oschemg")!!
+
+        val builder = Uri.Builder()
+            .scheme("http")
+            .authority(origin)
+            .path(uri.path)
+
+        for (item in uri.queryParameterNames) {
+            if (item == "oschemg") {
+                builder.authority(uri.getQueryParameter(item))
+            } else {
+                builder.appendQueryParameter(item, uri.getQueryParameter(item))
+            }
+        }
+        return builder.build().toString()
     }
 
     fun parseProxyRequest(socket: Socket): LocalRequest {
