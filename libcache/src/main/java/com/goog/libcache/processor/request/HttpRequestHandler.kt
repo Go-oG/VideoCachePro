@@ -7,14 +7,14 @@ import com.goog.libcache.processor.source.HttpSourceProcessor
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.processor.source.SourceProcessor
+import com.google.common.collect.Range
 import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
-open class HttpRequestHandler(url: String, config: Config) :
-    RequestHandler(url, config) {
+open class HttpRequestHandler(url: String, config: Config) : RequestHandler(url, config) {
 
     @Volatile
     private var sourceProcessor: SourceProcessor? = null
@@ -29,7 +29,7 @@ open class HttpRequestHandler(url: String, config: Config) :
             val responseHeaders = newResponseHeaders(request)
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
             val offset: Long = request.range.start
-            if (isUseCache(request)) {
+            if (fullUseCache(request)) {
                 responseWithCache(out, offset)
             } else {
                 responseWithoutCache(out, offset)
@@ -68,42 +68,50 @@ open class HttpRequestHandler(url: String, config: Config) :
 
     private fun newSourceProcessor(): SourceProcessor {
         val source = HttpUrlSource(url, config)
-        val cache = FileCache(config.generateCacheFile(url), config.diskUsage)
+        val cache = FileCache(url, config)
         val sourceProcessor = HttpSourceProcessor(config, cache, source)
         sourceProcessor.setCacheListener(uiCacheListener)
         return sourceProcessor
     }
 
-    protected fun isUseCache(request: LocalRequest): Boolean {
+    //判断是否完全使用缓存
+    protected fun fullUseCache(request: LocalRequest): Boolean {
         val processor = sourceProcessor!!
         val sourceLength: Long = processor.source.length()
         val sourceLengthKnown = sourceLength > 0
-        val cacheAvailable: Long = processor.cache.available()
+        ///如果资源长度未知 或者不是部分请求那么我们需要使用缓存(或者缓存资源)
         if (!sourceLengthKnown || !request.partial) {
             return true
         }
-        return request.range.start <= cacheAvailable + sourceLength * 0.2f
+        val s = request.range.start
+        val e = request.range.end
+        return if (e >= s && e >= 0) {
+            processor.cache.hasRange(Range.closed(s, e))
+        } else {
+            val end = request.range.start + sourceLength * 0.2f
+            processor.cache.hasRange(Range.closedOpen(s, end.toLong()))
+        }
     }
 
     protected fun newResponseHeaders(request: LocalRequest): String {
         val processor = sourceProcessor!!
         val length: Long = if (processor.cache.isCompleted()) processor.cache
-            .available() else processor.source.length()
+            .completedLength() else processor.source.length()
         return request.buildResponseHeader(processor.source.mime(), length)
     }
 
     protected fun responseWithCache(out: OutputStream, offset: Long) {
-        var off = offset
+        var readOffset = offset
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var readBytes: Int
         val processor = sourceProcessor!!
         while (true) {
-            readBytes = processor.read(buffer, off, buffer.size)
+            readBytes = processor.read(readOffset, buffer, buffer.size)
             if (readBytes == -1) {
                 break
             }
             out.write(buffer, 0, readBytes)
-            off += readBytes.toLong()
+            readOffset += readBytes.toLong()
         }
         out.flush()
     }

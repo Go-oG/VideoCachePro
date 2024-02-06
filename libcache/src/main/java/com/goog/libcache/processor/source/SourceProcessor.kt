@@ -3,39 +3,52 @@ package com.goog.libcache.processor.source
 import androidx.annotation.CallSuper
 import com.goog.libcache.Config
 import com.goog.libcache.cache.Cache
-import com.goog.libcache.source.Source
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
+import com.goog.libcache.source.Source
 import com.goog.libcache.utils.LogUtil
 import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.ProxyThreadPool
+import com.google.common.collect.BoundType
+import com.google.common.collect.Range
+import java.lang.IllegalStateException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+///支持多个同时并发
 abstract class SourceProcessor(val config: Config, val cache: Cache, val source: Source) {
-
     protected val wc = Object()
-
     protected val stopLock = Object()
 
     protected val readSourceErrorsCount: AtomicInteger = AtomicInteger()
-
     protected val stoppedFlag = AtomicBoolean(false)
-
     protected val cachePercent = AtomicInteger(-1)
-
     protected var mCacheListener: CacheListener? = null
 
     @Volatile
     private var sourceReaderThread: Thread? = null
 
-    open fun read(buffer: ByteArray, offset: Long, length: Int): Int {
-        NormalUtil.assertBuffer(buffer, offset, length)
-        while (cache.available() < offset + length && !stoppedFlag.get()) {
-            readSourceAsync()
+    open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
+        NormalUtil.assertBuffer(buffer, readOffset, length)
+        val range = Range.closedOpen(readOffset, readOffset + length)
+        if (!cache.hasRange(range)) {
+            val optRange = cache.optRange(range, source.length())
+            if (optRange.isEmpty()) {
+                throw IllegalStateException("未知异常")
+            }
+            for (item in optRange) {
+                ProxyThreadPool.submit {
+                    readSourceAsync(item)
+                }
+            }
+        }
+
+        while (!cache.hasRange(range) && !stoppedFlag.get()) {
             waitDatCacheAvailable()
             checkReadSourceErrorsCount()
         }
-        val read = cache.read(buffer, offset, length)
+
+        val read = cache.read(readOffset, buffer, length)
         if (cache.isCompleted() && cachePercent.get() != 100) {
             cachePercent.set(100)
             onCachePercentChanged(100)
@@ -70,7 +83,7 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     protected open fun checkReadSourceErrorsCount() {
         val errorsCount = readSourceErrorsCount.get()
-        if (errorsCount >=config.maxReadErrorCount) {
+        if (errorsCount >= config.maxReadErrorCount) {
             readSourceErrorsCount.set(0)
             throw CacheException("Error reading source $errorsCount times")
         }
@@ -78,13 +91,48 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     //读取异步资源
     @Synchronized
-    private fun readSourceAsync() {
-        var thread = sourceReaderThread
-        val readingInProgress = thread != null && thread.state != Thread.State.TERMINATED
-        if (!stoppedFlag.get() && !cache.isCompleted() && !readingInProgress) {
-            thread = Thread(SourceReaderRunnable(), "Source reader for $source")
-            thread.start()
-            sourceReaderThread = thread
+    private fun readSourceAsync(range: Range<Long>) {
+        if (cache.isCompleted() || stoppedFlag.get()) {
+            return
+        }
+        var s = range.lowerEndpoint()
+        if (range.lowerBoundType() == BoundType.OPEN) {
+            s += 1
+        }
+        var e = range.upperEndpoint()
+        if (e <= 0) {
+            e = -1
+        } else {
+            if (range.upperBoundType() == BoundType.OPEN) {
+                e -= 1
+            }
+        }
+        var writeOffset = s
+
+        try {
+            source.open(s, e)
+            val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
+            var readBytes: Int
+            while (true) {
+                readBytes = source.read(buffer)
+                if (readBytes == -1) {
+                    break
+                }
+                if (isStopped()) {
+                    return
+                }
+                cache.write(writeOffset, buffer, 0, readBytes)
+                writeOffset += readBytes
+                notifyNewCacheDataAvailable(writeOffset, source.length())
+            }
+            tryComplete()
+            onSourceRead()
+        } catch (e: Throwable) {
+            readSourceErrorsCount.incrementAndGet()
+            onError(e)
+        } finally {
+            closeSource()
+            notifyNewCacheDataAvailable(writeOffset, source.length())
         }
     }
 
@@ -121,38 +169,6 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     }
 
-    protected open fun readSource() {
-        var sourceAvailable: Long = -1
-        var writeOffset = 0L
-        try {
-            writeOffset = cache.available()
-            source.open(writeOffset, -1)
-            sourceAvailable = source.length()
-            val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
-            var readBytes: Int
-            while (true) {
-                readBytes = source.read(buffer)
-                if (readBytes == -1) {
-                    break
-                }
-                if (isStopped()) {
-                    return
-                }
-                cache.write(writeOffset, buffer, 0, readBytes)
-                writeOffset += readBytes
-                notifyNewCacheDataAvailable(writeOffset, sourceAvailable)
-            }
-            tryComplete()
-            onSourceRead()
-        } catch (e: Throwable) {
-            readSourceErrorsCount.incrementAndGet()
-            onError(e)
-        } finally {
-            closeSource()
-            notifyNewCacheDataAvailable(writeOffset, sourceAvailable)
-        }
-    }
-
     protected open fun onSourceRead() {
         cachePercent.set(100)
         onCachePercentChanged(100)
@@ -160,8 +176,8 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     protected open fun tryComplete() {
         synchronized(stopLock) {
-            if (!isStopped() && cache.available() == source.length()) {
-                cache.complete()
+            if (!isStopped()) {
+                cache.tryComplete(source.length())
             }
         }
     }
@@ -181,13 +197,6 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
     protected open fun onError(e: Throwable?) {
         LogUtil.e("ProxyCache error", e)
     }
-
-    private inner class SourceReaderRunnable : Runnable {
-        override fun run() {
-            readSource()
-        }
-    }
-
 
 
 }

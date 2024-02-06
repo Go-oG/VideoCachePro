@@ -6,7 +6,7 @@ import com.goog.libcache.model.ProxyError
 import com.goog.libcache.ping.Pinger
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.utils.LogUtil
-import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.ProxyThreadPool
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
@@ -15,10 +15,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 @PackagePrivate
@@ -29,8 +25,6 @@ class DefaultProxyCacheServer(config: Config) : AbstractProxyCacheServer(config)
     }
 
     private val clientsLock = Object()
-
-    private val socketProcessor: ExecutorService
 
     private var serverSocket: ServerSocket
 
@@ -54,8 +48,9 @@ class DefaultProxyCacheServer(config: Config) : AbstractProxyCacheServer(config)
         if (maxCount < coreCount) {
             maxCount = coreCount
         }
-        socketProcessor =
-            ThreadPoolExecutor(coreCount, maxCount, 60L, TimeUnit.SECONDS, LinkedBlockingQueue())
+
+        ProxyThreadPool.init(coreCount, maxCount)
+
         try {
             ///设置本地监听端口并等待服务启动
             val inetAddress = InetAddress.getByName(PROXY_HOST)
@@ -70,10 +65,10 @@ class DefaultProxyCacheServer(config: Config) : AbstractProxyCacheServer(config)
             pinger = Pinger(PROXY_HOST, port, config)
             LogUtil.i("Proxy cache server started. Is it alive? ${isAlive()}")
         } catch (e: IOException) {
-            socketProcessor.shutdown()
+            ProxyThreadPool.shutdown()
             throw IllegalStateException("Error starting local proxy server", e)
         } catch (e: InterruptedException) {
-            socketProcessor.shutdown()
+            ProxyThreadPool.shutdown()
             throw IllegalStateException("Error starting local proxy server", e)
         }
     }
@@ -134,7 +129,7 @@ class DefaultProxyCacheServer(config: Config) : AbstractProxyCacheServer(config)
             while (!Thread.currentThread().isInterrupted) {
                 val socket = serverSocket.accept()
                 LogUtil.i("Accept new socket $socket")
-                socketProcessor.submit(SocketProcessorRunnable(socket))
+                ProxyThreadPool.submit(SocketProcessorRunnable(socket))
             }
             serverRunning.set(false)
         } catch (e: IOException) {

@@ -14,8 +14,6 @@ import java.security.NoSuchAlgorithmException
 object NormalUtil {
     const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
-    const val MAX_ARRAY_PREVIEW = 16
-
     fun getSupportMime(url: String): String {
         val mimes = MimeTypeMap.getSingleton()
         val extension = MimeTypeMap.getFileExtensionFromUrl(url)
@@ -26,16 +24,6 @@ object NormalUtil {
         checkNotNull(buffer) { "Buffer must be not null!" }
         checkArgument(offset >= 0, "Data offset must be positive!")
         checkArgument(length >= 0 && length <= buffer.size, "Length must be in range [0..buffer.length]")
-    }
-
-    fun preview(data: ByteArray, length: Int): String {
-        val previewLength = MAX_ARRAY_PREVIEW.coerceAtMost(length.coerceAtLeast(0))
-        val dataRange = data.copyOfRange(0, previewLength)
-        var preview = dataRange.contentToString()
-        if (previewLength < length) {
-            preview = preview.substring(0, preview.length - 1) + ", ...]"
-        }
-        return preview
     }
 
     fun encode(url: String): String {
@@ -73,8 +61,6 @@ object NormalUtil {
             throw IllegalStateException(e)
         }
     }
-
-
 
     private fun bytesToHexString(bytes: ByteArray): String {
         val sb = StringBuffer()
