@@ -1,9 +1,8 @@
 package com.goog.libm3u8
 
 import android.util.Base64
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.processor.request.MediaIndexFileHandler
 import com.goog.libcache.utils.HttpUtil
@@ -18,14 +17,15 @@ import io.lindstrom.m3u8.parser.ParsingMode
 import java.util.Locale
 
 ///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestHandler(url: String, config: Config) : MediaIndexFileHandler(url, config) {
+class M3U8RequestHandler(url: String, env: ProxyEnv) : MediaIndexFileHandler(url, env) {
     private val m3u8TypeSet =
         setOf("application/vnd.apple.mpegurl",
                 "application/x-mpegURL",
                 "application/x-mpegurl",
                 "audio.mpegurl")
-    override fun process(request: LocalRequest, info: ExtraInfo) {
-        val response = config.httpClient.getRequest(request.url, null, config.headerInjector.addHeaders(request.url))
+
+    override fun process(request: LocalRequest) {
+        val response = env.httpClient.getRequest(request.url, null, env.headerInjector.addHeaders(request.url))
 
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
@@ -43,17 +43,17 @@ class M3U8RequestHandler(url: String, config: Config) : MediaIndexFileHandler(ur
         }
         val parentPath = url.substring(0, lastIndex)
 
-        var result = convertMediaPlayListContentUrl(content, parentPath, info.port)
+        var result = convertMediaPlayListContentUrl(content, parentPath, env.port)
         if (result.isBlank()) {
-            result = convertMasterPlaylistContentUrl(content, parentPath, info.port)
+            result = convertMasterPlaylistContentUrl(content, parentPath, env.port)
         }
         if (result.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return
         }
         val length = result.toByteArray().size
-        val header = (request.buildResponseHeader(response.body.contentType, length.toLong()))
-        request.response(header.byteInputStream(), false)
+        val he=HttpUtil.buildResponseHeader(0,length.toLong(),length.toLong(),response.mime)
+        request.response(he.byteInputStream(), false)
         request.response(result.byteInputStream(), true)
     }
 

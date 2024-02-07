@@ -1,13 +1,13 @@
 package com.goog.libcache.processor.request
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.utils.LogUtil
 
-abstract class MediaIndexFileHandler(url: String, config: Config) : RequestHandler(url, config) {
-    override fun process(request: LocalRequest, info: ExtraInfo) {
+abstract class MediaIndexFileHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
+
+    override fun process(request: LocalRequest) {
 
     }
 
@@ -16,15 +16,15 @@ abstract class MediaIndexFileHandler(url: String, config: Config) : RequestHandl
     override fun getClientsCount() = 1
 
     override fun addListener(listener: CacheListener) {
-        LogUtil.w("${this::class.java.simpleName} not support AddListener")
+        LogUtil.w("${this::class.java.simpleName} not support AddListener",TAG)
     }
 
     override fun removeListener(listener: CacheListener) {
-        LogUtil.w("${this::class.java.simpleName} not support removeListener")
+        LogUtil.w("${this::class.java.simpleName} not support removeListener",TAG)
     }
 
     override fun clearListener() {
-        LogUtil.w("${this::class.java.simpleName} not support clearListener")
+        LogUtil.w("${this::class.java.simpleName} not support clearListener",TAG)
     }
 
 }

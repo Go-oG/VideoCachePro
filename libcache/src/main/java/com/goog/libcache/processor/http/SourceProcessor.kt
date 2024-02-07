@@ -1,22 +1,23 @@
-package com.goog.libcache.processor.source
+package com.goog.libcache.processor.http
 
 import androidx.annotation.CallSuper
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.cache.Cache
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.source.Source
 import com.goog.libcache.utils.LogUtil
 import com.goog.libcache.utils.NormalUtil
-import com.goog.libcache.utils.ProxyThreadPool
-import com.google.common.collect.BoundType
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
 import java.lang.IllegalStateException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-///支持多个同时并发
-abstract class SourceProcessor(val config: Config, val cache: Cache, val source: Source) {
+///实现缓存
+abstract class SourceProcessor(val env: ProxyEnv, val cache: Cache, val source: Source) {
+    protected val TAG = this::class.java.simpleName
     protected val wc = Object()
     protected val stopLock = Object()
 
@@ -30,14 +31,17 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
         NormalUtil.assertBuffer(buffer, readOffset, length)
-        val range = Range.closedOpen(readOffset, readOffset + length)
+        val range = Range.closed(readOffset, readOffset + length-1)
+
         if (!cache.hasRange(range)) {
             val optRange = cache.optRange(range, source.length())
+
             if (optRange.isEmpty()) {
+                LogUtil.i("read() ${optRange.joinToString()}",TAG)
                 throw IllegalStateException("未知异常")
             }
             for (item in optRange) {
-                ProxyThreadPool.submit {
+                env.submitJob {
                     readSourceAsync(item)
                 }
             }
@@ -59,7 +63,7 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
     @CallSuper
     open fun shutdown() {
         synchronized(stopLock) {
-            LogUtil.d("Shutdown proxy for $source")
+            LogUtil.d("Shutdown proxy for $source", TAG)
             try {
                 stoppedFlag.set(true)
                 if (sourceReaderThread != null) {
@@ -83,30 +87,24 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
 
     protected open fun checkReadSourceErrorsCount() {
         val errorsCount = readSourceErrorsCount.get()
-        if (errorsCount >= config.maxReadErrorCount) {
+        if (errorsCount >= env.maxReadErrorCount) {
             readSourceErrorsCount.set(0)
             throw CacheException("Error reading source $errorsCount times")
         }
     }
 
-    //读取异步资源
+    //异步读取资源
     @Synchronized
     private fun readSourceAsync(range: Range<Long>) {
         if (cache.isCompleted() || stoppedFlag.get()) {
             return
         }
-        var s = range.lowerEndpoint()
-        if (range.lowerBoundType() == BoundType.OPEN) {
-            s += 1
-        }
-        var e = range.upperEndpoint()
+        val s = range.lowerClose()
+        var e = range.upperClose()
         if (e <= 0) {
             e = -1
-        } else {
-            if (range.upperBoundType() == BoundType.OPEN) {
-                e -= 1
-            }
         }
+
         var writeOffset = s
 
         try {
@@ -131,6 +129,7 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
             readSourceErrorsCount.incrementAndGet()
             onError(e)
         } finally {
+            cache.flush()
             closeSource()
             notifyNewCacheDataAvailable(writeOffset, source.length())
         }
@@ -195,7 +194,7 @@ abstract class SourceProcessor(val config: Config, val cache: Cache, val source:
     }
 
     protected open fun onError(e: Throwable?) {
-        LogUtil.e("ProxyCache error", e)
+        LogUtil.e("ProxyCache error", e, TAG)
     }
 
 

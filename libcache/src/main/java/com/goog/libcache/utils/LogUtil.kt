@@ -10,34 +10,34 @@ object LogUtil {
         mEnable = enable
     }
 
-    fun d(msg: String, tag: String = TAG) {
+    fun d(msg: String, tag: String) {
         if (mEnable) {
-            Log.d(tag, msg)
+            Log.d(TAG, "$tag\n$msg")
         }
     }
 
-    fun i(msg: String, tag: String = TAG) {
+    fun i(msg: String, tag: String ) {
         if (mEnable) {
-            Log.i(tag, msg)
+            Log.i(TAG, "$tag\n$msg")
         }
     }
 
-    fun w(msg: String, tag: String = TAG) {
+    fun w(msg: String, tag: String ) {
         if (mEnable) {
-            Log.w(tag, msg)
+            Log.w(TAG, "$tag\n$msg")
         }
     }
 
-    fun e(msg: String, tag: String = TAG) {
+    fun e(msg: String, tag: String) {
         if (mEnable) {
-            Log.e(tag, msg)
+            Log.e(TAG, "$tag\n$msg")
         }
     }
 
-    fun e(msg: String, error: Throwable?, tag: String = TAG) {
+    fun e(msg: String, error: Throwable?, tag: String ) {
         error?.printStackTrace()
         if (mEnable) {
-            Log.e(tag, msg)
+            Log.e(TAG, "$tag\n$msg")
         }
     }
 

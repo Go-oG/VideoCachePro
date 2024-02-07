@@ -4,15 +4,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.model.ExtraInfo
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-abstract class RequestHandler(val url: String, val config: Config) {
-
+abstract class RequestHandler(val url: String, val env: ProxyEnv) {
+    protected val TAG = this::class.java.simpleName
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
 
     protected val uiCacheListener: CacheListener
@@ -21,7 +20,7 @@ abstract class RequestHandler(val url: String, val config: Config) {
         uiCacheListener = UiListenerHandler(url, listenerList)
     }
 
-    abstract fun process(request: LocalRequest, info: ExtraInfo)
+    abstract fun process(request: LocalRequest)
 
     ///当前处理着是否为一次性处理着
     abstract fun oneOffHandleProcessor(): Boolean

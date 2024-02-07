@@ -34,6 +34,23 @@ class HttpResponse(val code: Int, val headers: Map<String, String>, val body: Ht
         }
 
 
+    val contentLength: Long
+        get() {
+            val s = headers["Content-Length"] ?: "-1"
+
+            return try {
+                s.toLongOrNull() ?: -1
+            } catch (e: Exception) {
+                -1L
+            }
+
+        }
+
+    val mime: String
+        get() {
+            return headers["Content-Type"] ?: ""
+        }
+
     fun string(): String {
         val ins = body.inputStream
         val reader = BufferedReader(ins.bufferedReader(Charsets.UTF_8))

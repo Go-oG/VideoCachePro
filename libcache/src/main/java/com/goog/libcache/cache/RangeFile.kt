@@ -1,78 +1,31 @@
 package com.goog.libcache.cache
 
-import com.google.common.collect.BoundType
+import com.goog.libcache.utils.ContextUtil
+import com.goog.libcache.utils.NormalUtil
 import com.google.common.collect.Range
 import com.google.common.collect.TreeRangeSet
-import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
-import java.lang.StringBuilder
 
-class RangeFile(val infoFile: File) {
+class RangeFile(val url: String) {
 
+    private val urlMD5 = NormalUtil.computeMD5(url)
+    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(ContextUtil.getApp())
     private val range = TreeRangeSet.create<Long>()
 
     init {
-        parse()
-    }
-
-    private fun parse() {
-        if (!infoFile.exists()) {
-            return
-        }
-        val render = FileReader(infoFile)
-        val lines = render.readLines()
-        for (item in lines) {
-            if (item.isBlank()) {
-                continue
-            }
-            val sp = item.split("-")
-            try {
-                if (sp.size == 1) {
-                    val v = sp[0].toLongOrNull() ?: -1
-                    if (v >= 0) {
-                        range.add(Range.closed(v, v))
-                    }
-                } else {
-                    val s = sp[0].trim().toLong()
-                    val e = sp[1].trim().toLong()
-                    range.add(Range.closed(s, e))
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+        for (item in helper.queryAll(urlMD5)) {
+            range.add(item)
         }
     }
 
+    @Synchronized
     fun close() {
         flush()
     }
 
+    @Synchronized
     fun flush() {
-        val builder = StringBuilder()
-        for (item in getRanges()) {
-            var s = item.lowerEndpoint()
-            if (item.lowerBoundType() == BoundType.OPEN) {
-                s += 1
-            }
-            var e = item.upperEndpoint()
-            if (item.upperBoundType() == BoundType.OPEN) {
-                e -= 1
-            }
-            builder.append(s).append("-").append(e).append("\n")
-        }
-
-        try {
-            if (!infoFile.exists()) {
-                infoFile.createNewFile()
-            }
-            val writer = FileWriter(infoFile)
-            writer.write(builder.toString())
-            writer.flush()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
+        helper.deleteAll(urlMD5)
+        helper.insertAll(urlMD5, getRanges())
     }
 
     fun addOpen(start: Long, end: Long) {
@@ -87,10 +40,12 @@ class RangeFile(val infoFile: File) {
         addClosed(start + 1, end)
     }
 
+    @Synchronized
     fun addClosed(start: Long, end: Long) {
         range.add(Range.closed(start, end))
     }
 
+    @Synchronized
     fun getRanges(): Set<Range<Long>> {
         return range.asRanges()
     }
@@ -110,7 +65,5 @@ class RangeFile(val infoFile: File) {
     fun rangeContaining(offset: Long): Range<Long>? {
         return range.rangeContaining(offset)
     }
-
-
 
 }

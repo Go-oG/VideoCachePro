@@ -2,7 +2,6 @@ package com.goog.libcache
 
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.processor.request.RequestHandler
 import com.goog.libcache.utils.LogUtil
 import java.io.File
@@ -10,27 +9,30 @@ import java.lang.Exception
 import java.util.concurrent.ConcurrentHashMap
 
 @PackagePrivate
-abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
+abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
+    protected val TAG=this::class.java.simpleName
     private val lockObj = Object()
 
     private val processorMap: MutableMap<String, RequestHandler> = ConcurrentHashMap()
 
-    override fun dispatch(config: Config, request: LocalRequest, extraInfo: ExtraInfo) {
+    override fun dispatch(env: ProxyEnv, request: LocalRequest) {
         val processor = processorMap[request.url]
         if (processor != null) {
-            processor.process(request, extraInfo)
+            processor.process(request)
             return
         }
-        for (factory in config.requestHandlerFactoryList) {
-            val handler = factory.obtainHandler(config, request)
+        for (factory in env.requestHandlerFactoryList) {
+            val handler = factory.obtainHandler(env, request)
             if (handler != null && !handler.oneOffHandleProcessor()) {
                 processorMap[request.url] = handler
             }
             if (handler != null) {
-                handler.process(request, extraInfo)
-                break
+                handler.process(request)
+                return
             }
         }
+        throw NullPointerException("can not find RequestHandler")
+
     }
 
     override fun addCacheListener(cacheListener: CacheListener, url: String?) {
@@ -44,7 +46,7 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
                     getClients(url)?.addListener(cacheListener)
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error registering cache listener", e)
+                LogUtil.e("Error registering cache listener", e,TAG)
             }
         }
     }
@@ -70,7 +72,7 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
                     }
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error removeCacheListener", e)
+                LogUtil.e("Error removeCacheListener", e,TAG)
             }
         }
     }
@@ -82,7 +84,7 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
                     item.clearListener()
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error clearCacheListener", e)
+                LogUtil.e("Error clearCacheListener", e,TAG)
             }
         }
     }
@@ -106,9 +108,9 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
     }
 
     override fun shutdown() {
-        LogUtil.i("Shutdown proxy server start")
+        LogUtil.i("Shutdown proxy server start",TAG)
         shutdownClients()
-        config.sourceInfoProvider.release()
+        env.sourceInfoProvider.release()
     }
 
     override fun getClientsCount(): Int {
@@ -122,8 +124,8 @@ abstract class AbstractProxyCacheServer(val config: Config) : ProxyCacheServer {
     }
 
     override fun getCacheFile(url: String): File {
-        val cacheDir = config.cacheRoot
-        val fileName = config.fileNameGenerator.generate(url)
+        val cacheDir = env.cacheRoot
+        val fileName = env.fileNameGenerator.generate(url)
         return File(cacheDir, fileName)
     }
 

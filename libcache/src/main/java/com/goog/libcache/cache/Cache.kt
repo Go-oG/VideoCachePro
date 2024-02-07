@@ -1,6 +1,5 @@
 package com.goog.libcache.cache
 
-import android.health.connect.datatypes.units.Length
 import com.google.common.collect.Range
 import java.io.File
 
@@ -9,6 +8,8 @@ interface Cache {
     fun read(readOffset: Long, buffer: ByteArray, length: Int): Int
 
     fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int)
+
+    fun flush()
 
     fun hasRange(range: Range<Long>): Boolean
 

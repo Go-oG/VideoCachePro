@@ -13,6 +13,8 @@ interface Source {
 
     fun length(): Long
 
+    fun segmentLength():Long
+
     fun mime(): String
 
 }

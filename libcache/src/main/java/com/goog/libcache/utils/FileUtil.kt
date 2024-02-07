@@ -9,19 +9,7 @@ import java.util.Date
 import java.util.LinkedList
 
 object FileUtil {
-
-    fun makeDir(directory: File) {
-        if (directory.exists()) {
-            if (!directory.isDirectory) {
-                throw IOException("File $directory is not directory!")
-            }
-        } else {
-            val isCreated = directory.mkdirs()
-            if (!isCreated) {
-                throw IOException(String.format("Directory %s can't be created", directory.absolutePath))
-            }
-        }
-    }
+    private const val TAG="FileUtil"
 
     fun getLruListFiles(directory: File): List<File> {
         var result: List<File> = LinkedList()
@@ -40,7 +28,7 @@ object FileUtil {
             if (!modified) {
                 modify(file)
                 if (file.lastModified() < now) {
-                    LogUtil.w("Last modified date ${Date(file.lastModified())} is not set for file ${file.absolutePath}")
+                    LogUtil.w("Last modified date ${Date(file.lastModified())} is not set for file ${file.absolutePath}",TAG)
                 }
             }
         }

@@ -15,13 +15,12 @@ import com.goog.libcache.infoprovider.DatabaseSourceInfoProvider
 import com.goog.libcache.infoprovider.SourceInfoProvider
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.utils.ContextUtil
 import java.io.File
 
 interface ProxyCacheServer {
 
-    fun dispatch(config: Config, request: LocalRequest, extraInfo: ExtraInfo)
+    fun dispatch(env: ProxyEnv, request: LocalRequest)
 
     fun addCacheListener(cacheListener: CacheListener, url: String?)
 
@@ -86,7 +85,7 @@ interface ProxyCacheServer {
                 handlerFactoryList.toList()
             }
 
-            val config = Config(
+            val config = ProxyEnv(
                     maxReadErrorCount ?: 2,
                     threadCount ?: 8,
                     socketMaxConnectCount ?: 12,

@@ -7,6 +7,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 abstract class LruDiskUsage : DiskUsage {
+    protected val TAG=this::class.java.simpleName
     private val workerThread = Executors.newSingleThreadExecutor()
 
     override fun touch(file: File) {
@@ -33,9 +34,9 @@ abstract class LruDiskUsage : DiskUsage {
                 if (deleted) {
                     totalCount--
                     totalSize -= fileSize
-                    LogUtil.i("Cache file $file is deleted because it exceeds cache limit")
+                    LogUtil.i("Cache file $file is deleted because it exceeds cache limit",TAG)
                 } else {
-                    LogUtil.e("Error deleting file $file for trimming cache")
+                    LogUtil.e("Error deleting file $file for trimming cache",TAG)
                 }
             }
         }

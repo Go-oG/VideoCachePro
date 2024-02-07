@@ -1,6 +1,6 @@
 package com.goog.libcache.cache
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.utils.NormalUtil
 import com.google.common.collect.BoundType
@@ -11,9 +11,9 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.lang.IllegalArgumentException
 
-class FileCache(val url: String, val config: Config) : Cache {
+class FileCache(val url: String, val config: ProxyEnv) : Cache {
     companion object {
-        private const val POSTFIX = "-.wzpDOL"
+        private const val POSTFIX = "-.wzpdol"
     }
 
     private var file: File
@@ -23,10 +23,7 @@ class FileCache(val url: String, val config: Config) : Cache {
     init {
         val name = config.fileNameGenerator.generate(url)
         val tmpName = ".${NormalUtil.computeMD5(name)}$POSTFIX"
-
-        val tmpInfoName = "${tmpName}-info"
-        rangeInfo = RangeFile(File(config.cacheRoot, tmpInfoName))
-
+        rangeInfo = RangeFile(url)
         file = File(config.cacheRoot, name)
         dataFile = if (file.exists() && file.length() > 0) {
             RandomAccessFile(file, "r")
@@ -79,6 +76,10 @@ class FileCache(val url: String, val config: Config) : Cache {
             val format = "Error writing %d bytes to %s from buffer with size %d"
             throw CacheException(String.format(format, length, dataFile, buffer.size), e)
         }
+    }
+
+    override fun flush() {
+        rangeInfo.flush()
     }
 
     override fun hasRange(range: Range<Long>): Boolean {

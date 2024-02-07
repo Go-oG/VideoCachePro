@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
 
 object NormalUtil {
+   private const val TAG = "NormalUtil"
     const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
     fun getSupportMime(url: String): String {
@@ -47,7 +48,7 @@ object NormalUtil {
             try {
                 closeable.close()
             } catch (e: IOException) {
-                LogUtil.e("Error closing resource", e)
+                LogUtil.e("Error closing resource", e, TAG)
             }
         }
     }

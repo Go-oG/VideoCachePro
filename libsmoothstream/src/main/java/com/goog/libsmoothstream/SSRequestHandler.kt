@@ -1,12 +1,11 @@
 package com.goog.libsmoothstream
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.processor.request.RequestHandler
 
-class SSRequestHandler(url: String, config: Config) : RequestHandler(url, config) {
-    override fun process(request: LocalRequest, info: ExtraInfo) {
+class SSRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
+    override fun process(request: LocalRequest) {
 
     }
 

@@ -2,10 +2,56 @@ package com.goog.videocachepro
 
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
+import android.view.View
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import com.goog.libcache.ProxyCacheServer
+import com.goog.libcache.utils.LogUtil
 
 class MainActivity : AppCompatActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<View>(R.id.normalBTN).setOnClickListener {
+            play("http://vjs.zencdn.net/v/oceans.mp4")
+        }
+        findViewById<View>(R.id.hlsBTN).setOnClickListener {
+            play("http://devimages.apple.com/iphone/samples/bipbop/gear1/prog_index.m3u8")
+        }
+        findViewById<View>(R.id.dashBTN).setOnClickListener { play("https://living.video/MPD/test8.mpd") }
+        findViewById<View>(R.id.stopBTN).setOnClickListener { stopPlay() }
+        initPlayer()
+        initProxy()
+    }
+    private lateinit var player: Player
+
+    private fun initPlayer() {
+        player = ExoPlayer.Builder(this).build()
+        findViewById<PlayerView>(R.id.playerView).player = player
+    }
+
+    private lateinit var proxyCacheServer: ProxyCacheServer
+
+    private fun initProxy() {
+        proxyCacheServer = ProxyCacheServer.Builder()
+            .build()
+    }
+
+    private fun stopPlay() {
+        player.stop()
+    }
+
+    private fun play(url: String) {
+        val proxyUrl=proxyCacheServer.getProxyUrl(url)
+        LogUtil.i("ProxyUrl:$proxyUrl","MainActivity")
+        val source=MediaItem.Builder()
+            .setUri(proxyUrl)
+            .build()
+        player.setMediaItem(source)
+        player.playWhenReady=true
+        player.prepare()
     }
 }

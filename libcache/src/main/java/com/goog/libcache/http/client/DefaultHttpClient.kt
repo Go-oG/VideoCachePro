@@ -2,12 +2,12 @@ package com.goog.libcache.http.client
 
 import com.goog.libcache.model.HttpResponse
 import com.goog.libcache.model.HttpResponseBody
-import com.goog.libcache.model.ByteRange
+import com.goog.libcache.model.RequestRange
+import com.goog.libcache.utils.HttpUtil
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.InputStream
 import java.io.StringBufferInputStream
 import java.util.concurrent.TimeUnit
 
@@ -27,15 +27,14 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
     }
 
-    override fun getRequest(url: String, range: ByteRange?, headers: Map<String, String>?): HttpResponse {
+    override fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): HttpResponse {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
             builder.addHeader(it.key, it.value)
         }
         if (range != null) {
-            val rh = range.buildRequestHeader()
-            builder.addHeader(rh.first, rh.second)
+            builder.addHeader("Range", HttpUtil.buildRangeHeader(range.start, range.end))
         }
         val call = client.newCall(builder.get().build())
         val response = call.execute()
@@ -74,11 +73,12 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
     private fun convert(response: Response): HttpResponse {
         val body = response.body
+        val mimeType = response.headers["Content-Type"] ?: ""
+        val contentLength = (response.headers["Content-Length"] ?: "-1").toLongOrNull() ?: -1
         val resultBody: HttpResponseBody = if (body != null) {
-            val contentType = body.contentType()?.toString() ?: ""
-            HttpResponseBody(contentType, body.contentLength(), body.byteStream())
+            HttpResponseBody(mimeType, contentLength, body.byteStream())
         } else {
-            HttpResponseBody("", 0, StringBufferInputStream(""))
+            HttpResponseBody(mimeType, contentLength, StringBufferInputStream(""))
         }
         return HttpResponse(response.code, response.headers.toMap(), resultBody)
     }

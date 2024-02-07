@@ -1,15 +1,14 @@
 package com.goog.libdash
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.model.ExtraInfo
 import com.goog.libcache.processor.request.MediaIndexFileHandler
 import com.goog.libcache.utils.HttpUtil
 
-class DashRequestHandler(url: String, config: Config) : MediaIndexFileHandler(url, config) {
+class DashRequestHandler(url: String, config: ProxyEnv) : MediaIndexFileHandler(url, config) {
 
-    override fun process(request: LocalRequest, info: ExtraInfo) {
-        val response = config.httpClient.getRequest(request.url, null, config.headerInjector.addHeaders(request.url))
+    override fun process(request: LocalRequest) {
+        val response = env.httpClient.getRequest(request.url, null, env.headerInjector.addHeaders(request.url))
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return
@@ -19,14 +18,15 @@ class DashRequestHandler(url: String, config: Config) : MediaIndexFileHandler(ur
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return
         }
-        val result = convertPlaylistUrl(content, request.url, info.port)
+        val result = convertPlaylistUrl(content, request.url, env.port)
         if (result.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return
         }
-        val length = result.toByteArray().size
-        val header = (request.buildResponseHeader(response.body.contentType, length.toLong()))
-        request.response(header.byteInputStream(), false)
+        val length = result.toByteArray().size.toLong()
+        val hed = HttpUtil.buildResponseHeader(0, length, length, response.mime)
+
+        request.response(hed.byteInputStream(), false)
         request.response(result.byteInputStream(), true)
     }
 

@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Base64
 import com.goog.libcache.http.LocalRequest
 import com.goog.libcache.model.ByteRange
+import com.goog.libcache.model.RequestRange
 import rawhttp.core.RawHttp
 import rawhttp.core.RawHttpHeaders
 import java.io.BufferedInputStream
@@ -13,10 +14,13 @@ import java.lang.IllegalArgumentException
 import java.lang.StringBuilder
 import java.lang.UnsupportedOperationException
 import java.net.Socket
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.regex.Pattern
 import kotlin.random.Random
 
 object HttpUtil {
+    private const val TAG = "HttpUtil"
     private const val HOST = "127.0.0.1"
     private const val CONTENT_TYPE = "Content-Type"
 
@@ -32,6 +36,56 @@ object HttpUtil {
     private val RANGE_HEADER_PATTERN = Pattern.compile("bytes=(\\d+)-(\\d*)")
 
     private val rawHttp = RawHttp()
+
+    fun buildRangeHeader(start: Long, end: Long): String {
+        if (start < 0) {
+            throw IllegalArgumentException("start must >=0")
+        }
+        val builder = StringBuilder()
+        builder.append("bytes=")
+        builder.append(start)
+        builder.append("-")
+        if (end > start) {
+            builder.append(end)
+        }
+        return builder.toString()
+    }
+
+    fun buildResponseHeader(start: Long, end: Long, total: Long, mime: String?): String {
+        if (start < 0) {
+            throw IllegalArgumentException("start must >=0")
+        }
+        val builder = StringBuilder()
+        if (start > 0 || total < start||total<end) {
+            builder.append("HTTP/1.1 206 Partial Content\r\n")
+        } else {
+            if (end < total) {
+                builder.append("HTTP/1.1 206 Partial Content\r\n")
+            } else {
+                builder.append("HTTP/1.1 200 OK\r\n")
+            }
+        }
+
+        if (!mime.isNullOrBlank()) {
+            builder.append("Content-Type: $mime\r\n")
+        }
+        builder.append("Accept-Ranges: bytes\r\n")
+
+        if (end > start) {
+            var length = end - start
+            if (end < total) {
+                length += 1
+            }
+            builder.append("Content-Length: ").append(length).append("\r\n")
+            if (total > 0) {
+                builder.append("Content-Range: bytes ").append("$start-$end/$total\r\n")
+            } else {
+                builder.append("Content-Range: bytes ").append("$start-$end/*\r\n")
+            }
+        }
+        builder.append("\r\n")
+        return builder.toString()
+    }
 
     fun build404Response(): String {
         val header = RawHttpHeaders.newBuilder()
@@ -55,61 +109,22 @@ object HttpUtil {
         return res.toByteArray()
     }
 
-    fun build206Response(content: InputStream, mime: String, start: Long, total: Long):ByteArray {
-        val data = IOUtil.toByteArray(content)
-        val range = ByteRange(start, start + data.size, total).buildResponseHeader()
-        val builder = StringBuilder()
-        builder.append("HTTP/1.1 206 Partial Content").append("\r\n")
-        builder.append("Content-Length: ").append(data.size).append("\r\n")
-        builder.append("${range.first}: ").append(range.second).append("\r\n")
-        builder.append("Content-Type: ").append(mime).append("\r\n").append("\r\n")
-
-        val buffer = ByteArrayOutputStream()
-        buffer.write(builder.toString().toByteArray())
-        buffer.write(data)
-        return buffer.toByteArray()
-    }
-
-    fun build206Header(contentLength: Long, mime: String): String {
-        val builder = StringBuilder()
-        builder.append("HTTP/1.1 206 Partial Content").append("\r\n")
-        builder.append("Content-Length: ").append(contentLength).append("\r\n")
-        builder.append("Content-Type: ").append(mime).append("\r\n").append("\r\n")
-        return builder.toString()
-    }
-
-    fun buildMulti206Header(contentLength: Long, mime: String, list: List<ByteRange>): String {
-        val builder = StringBuilder()
-        builder.append("HTTP/1.1 206 Partial Content").append("\r\n")
-        builder.append("Content-Length: ").append(contentLength).append("\r\n")
-        val rs = randomString()
-
-        builder.append("Content-Type: ").append("multipart/byteranges; boundary=").append(rs)
-            .append("\r\n")
-        builder.append("\r\n")
-        for (item in list) {
-            builder.append("Content-Type: ").append(mime).append("\r\n")
-            val pair=item.buildResponseHeader()
-            builder.append("Content-Range: ").append(pair.second).append("\r\n")
-            builder.append("\r\n")
-            builder.append(rs)
-        }
-        return builder.toString()
-    }
-
     fun obtainProxyUrl(url: String, port: Int): String {
         if (!url.startsWith("http")) {
-            throw IllegalArgumentException("url must http start")
+            return url
         }
+
         val uri = Uri.parse(url)
-        val authority = uri.authority
-        val ss = Base64.encodeToString("$authority".toByteArray(), Base64.NO_PADDING)
+        val scheme = uri.scheme
+        val domain = uri.authority
+
         val builder = Uri.Builder()
             .scheme("http")
-            .authority("127.0.0.1:$port")
+            .encodedAuthority("127.0.0.1:$port")
             .path(uri.path)
             .query(uri.query)
-            .appendQueryParameter("oschemg", ss)
+            .appendQueryParameter("oscheme", scheme)
+            .appendQueryParameter("odomain", URLEncoder.encode(domain, "utf-8"))
 
         return builder.build().toString()
     }
@@ -117,30 +132,34 @@ object HttpUtil {
     fun parseProxyUrl(proxyRequestUrl: String): String {
         var url = proxyRequestUrl
         if (!url.startsWith("http")) {
-            url = "http://127.0.0.1:8080/$url"
+            url = "http://127.0.0.1:8080$url"
         }
+        LogUtil.i("parseProxyUrl() :$url", TAG)
         val uri = Uri.parse(url)
-        val origin = uri.getQueryParameter("oschemg")!!
+        val scheme = uri.getQueryParameter("oscheme") ?: "http"
+        val domain = URLDecoder.decode(uri.getQueryParameter("odomain"), "utf-8")
 
         val builder = Uri.Builder()
-            .scheme("http")
-            .authority(origin)
+            .scheme(scheme)
+            .authority(domain)
             .path(uri.path)
 
         for (item in uri.queryParameterNames) {
-            if (item == "oschemg") {
-                builder.authority(uri.getQueryParameter(item))
-            } else {
-                builder.appendQueryParameter(item, uri.getQueryParameter(item))
+            if (item == "oscheme" || item == "odomain") {
+                continue
             }
+            builder.appendQueryParameter(item, uri.getQueryParameter(item))
         }
         return builder.build().toString()
     }
 
     fun parseProxyRequest(socket: Socket): LocalRequest {
         val request = rawHttp.parseRequest(socket.getInputStream())
+        LogUtil.i("代理请求详情:${request}", TAG)
+
         val method: String = request.method
-        val url: String = parseProxyUrl(request.uri.path)
+        val url: String = parseProxyUrl(request.uri.toString())
+        LogUtil.i("真实地址:$url", TAG)
         val rawHeader = request.headers
         val headers: MutableMap<String, String> = mutableMapOf()
         rawHeader.forEach { s, s2 ->
@@ -152,7 +171,7 @@ object HttpUtil {
         return LocalRequest(socket, url, method, range, contentType, headers)
     }
 
-    private fun parseRange(s: String): ByteRange {
+    private fun parseRange(s: String): RequestRange {
         val matcher = RANGE_HEADER_PATTERN.matcher(s)
         if (matcher.find()) {
             val startValue = matcher.group(1)!!
@@ -167,9 +186,10 @@ object HttpUtil {
                     -1L
                 }
             }
-            return ByteRange(start, end, -1)
+            return RequestRange(start, end)
         }
-        throw UnsupportedOperationException("Unsupported current quest\n$s")
+
+        return RequestRange(0, -1)
     }
 
     private val random = Random.Default
@@ -204,7 +224,6 @@ object HttpUtil {
         '1',
         '2', '3', '4', '5', '6', '7', '8', '9'
     )
-
     private fun randomString(length: Int = 8): String {
         val builder = StringBuilder("----")
         for (i in 0 until length) {
@@ -213,5 +232,7 @@ object HttpUtil {
         }
         return builder.toString()
     }
+
+
 
 }

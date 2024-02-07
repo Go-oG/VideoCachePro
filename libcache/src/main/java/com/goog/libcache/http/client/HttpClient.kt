@@ -2,11 +2,12 @@ package com.goog.libcache.http.client
 
 import com.goog.libcache.model.HttpResponse
 import com.goog.libcache.model.ByteRange
+import com.goog.libcache.model.RequestRange
 
 
 interface HttpClient {
 
-    fun getRequest(url: String, range: ByteRange?, headers: Map<String, String>?): HttpResponse
+    fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): HttpResponse
 
     fun headRequest(url: String, headers: Map<String, String>?): HttpResponse
 

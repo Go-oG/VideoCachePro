@@ -1,11 +1,11 @@
-package com.goog.libcache.processor.source
+package com.goog.libcache.processor.http
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.cache.Cache
 import com.goog.libcache.source.Source
 import com.goog.libcache.listeners.CacheListener
 
-class HttpSourceProcessor(config: Config, cacheImpl: Cache, sourceImpl: Source) :
+class HttpSourceProcessor(config: ProxyEnv, cacheImpl: Cache, sourceImpl: Source) :
     SourceProcessor(config, cacheImpl, sourceImpl) {
 
     private var mListener: CacheListener? = null
@@ -20,9 +20,10 @@ class HttpSourceProcessor(config: Config, cacheImpl: Cache, sourceImpl: Source) 
         }
     }
 
-
-     companion object {
+    companion object {
         private const val NO_CACHE_BARRIER = .2f
     }
+
+
 
 }

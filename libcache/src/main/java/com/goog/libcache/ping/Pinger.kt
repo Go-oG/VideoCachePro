@@ -1,6 +1,6 @@
 package com.goog.libcache.ping
 
-import com.goog.libcache.Config
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.utils.CheckUtil.checkArgument
@@ -18,7 +18,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-internal class Pinger(host: String?, port: Int,val config: Config) {
+class Pinger(host: String?, port: Int,val config: ProxyEnv) {
+    private val TAG="Pinger"
     private val pingExecutor = Executors.newSingleThreadExecutor()
     private val host: String
     private val port: Int
@@ -41,17 +42,17 @@ internal class Pinger(host: String?, port: Int,val config: Config) {
                     return true
                 }
             } catch (e: TimeoutException) {
-                LogUtil.w("Error pinging server (attempt: $attempts, timeout: $timeout). ")
+                LogUtil.w("Error pinging server (attempt: $attempts, timeout: $timeout). ",TAG)
             } catch (e: InterruptedException) {
-                LogUtil.e("Error pinging server due to unexpected error", e)
+                LogUtil.e("Error pinging server due to unexpected error", e,TAG)
             } catch (e: ExecutionException) {
-                LogUtil.e("Error pinging server due to unexpected error", e)
+                LogUtil.e("Error pinging server due to unexpected error", e,TAG)
             }
             attempts++
             timeout *= 2
         }
         val error = String.format("Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s", attempts, timeout / 2, defaultProxies)
-        LogUtil.e(error, CacheException(error))
+        LogUtil.e(error, CacheException(error),TAG)
         return false
     }
 
@@ -83,10 +84,10 @@ internal class Pinger(host: String?, port: Int,val config: Config) {
             val response = ByteArray(expectedResponse.size)
             source.read(response)
             val pingOk = expectedResponse.contentEquals(response)
-            LogUtil.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
+            LogUtil.i("Ping response: `" + String(response) + "`, pinged? " + pingOk,TAG)
             pingOk
         } catch (e: CacheException) {
-            LogUtil.e("Error reading ping response", e)
+            LogUtil.e("Error reading ping response", e,TAG)
             false
         } finally {
             source.close()
