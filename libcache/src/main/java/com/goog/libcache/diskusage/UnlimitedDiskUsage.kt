@@ -1,9 +1,6 @@
 package com.goog.libcache.diskusage
 
-import java.io.File
 
-class UnlimitedDiskUsage() : DiskUsage {
+class UnlimitedDiskUsage : LimitDiskUsage(-1,-1) {
 
-    override fun touch(file: File) {
-    }
 }

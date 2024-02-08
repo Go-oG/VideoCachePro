@@ -20,6 +20,7 @@ class ProxyEnv(
     val maxReadErrorCount: Int,
     val threadCount: Int,
     val socketMaxConnectCount: Int,
+
     val maxRedirectCount: Int,
     val cacheRoot: File,
     val fileNameGenerator: FileNameGenerator,
@@ -56,7 +57,6 @@ class ProxyEnv(
         threadPool.submit(runnable)
     }
 
-
     fun generateCacheFile(url: String): File {
         return File(cacheRoot, fileNameGenerator.generate(url))
     }
@@ -65,12 +65,10 @@ class ProxyEnv(
         return headerInjector.addHeaders(url)
     }
 
-
     fun notifyError(error: ProxyError) {
         error.printStackTrace()
         errorListener?.onError(error)
     }
-
     fun shutdown(){}
 
 }

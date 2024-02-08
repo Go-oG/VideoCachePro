@@ -102,7 +102,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 
     private fun touchFileSafely(cacheFile: File) {
         try {
-            env.diskUsage.touch(cacheFile)
+            env.diskUsage.touch(env.cacheRoot,cacheFile)
         } catch (e: IOException) {
             LogUtil.e("Error touching file $cacheFile", e,TAG)
         }

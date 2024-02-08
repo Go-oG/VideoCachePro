@@ -10,10 +10,9 @@ abstract class LruDiskUsage : DiskUsage {
     protected val TAG=this::class.java.simpleName
     private val workerThread = Executors.newSingleThreadExecutor()
 
-    override fun touch(file: File) {
+    override fun touch(rootDir:File,file: File) {
         workerThread.submit(TouchCallable(file))
     }
-
 
     private fun touchInBackground(file: File) {
         FileUtil.setLastModifiedNow(file)
@@ -21,7 +20,7 @@ abstract class LruDiskUsage : DiskUsage {
         trim(files)
     }
 
-    protected abstract fun accept(file: File?, totalSize: Long, totalCount: Int): Boolean
+    protected abstract fun accept(file: File, totalSize: Long, totalCount: Int): Boolean
 
     private fun trim(files: List<File>) {
         var totalSize = countTotalSize(files)

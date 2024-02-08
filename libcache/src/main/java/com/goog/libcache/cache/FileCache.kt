@@ -11,7 +11,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.lang.IllegalArgumentException
 
-class FileCache(val url: String, val config: ProxyEnv) : Cache {
+class FileCache(val url: String, val env: ProxyEnv) : Cache {
     companion object {
         private const val POSTFIX = "-.wzpdol"
     }
@@ -21,14 +21,14 @@ class FileCache(val url: String, val config: ProxyEnv) : Cache {
     private val rangeInfo: RangeFile
 
     init {
-        val name = config.fileNameGenerator.generate(url)
+        val name = env.fileNameGenerator.generate(url)
         val tmpName = ".${NormalUtil.computeMD5(name)}$POSTFIX"
         rangeInfo = RangeFile(url)
-        file = File(config.cacheRoot, name)
+        file = File(env.cacheRoot, name)
         dataFile = if (file.exists() && file.length() > 0) {
             RandomAccessFile(file, "r")
         } else {
-            file = File(config.cacheRoot, tmpName)
+            file = File(env.cacheRoot, tmpName)
             if (!file.exists()) {
                 file.createNewFile()
             }
@@ -150,7 +150,7 @@ class FileCache(val url: String, val config: ProxyEnv) : Cache {
         }
         close()
         rangeInfo.flush()
-        val name = config.fileNameGenerator.generate(url)
+        val name = env.fileNameGenerator.generate(url)
         val completedFile = File(file.parentFile, name)
         val renamed = file.renameTo(completedFile)
         if (!renamed) {
@@ -159,7 +159,7 @@ class FileCache(val url: String, val config: ProxyEnv) : Cache {
         file = completedFile
         try {
             dataFile = RandomAccessFile(file, "r")
-            config.diskUsage.touch(file)
+            env.diskUsage.touch(env.cacheRoot,file)
         } catch (e: IOException) {
             throw CacheException("Error opening $file as disc cache", e)
         }
