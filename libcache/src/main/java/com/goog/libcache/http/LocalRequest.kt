@@ -48,7 +48,7 @@ class LocalRequest(
     }
 
     override fun toString(): String {
-        return "range:$range "
+        return "$url $method  range:$range $contentType"
     }
 
 }

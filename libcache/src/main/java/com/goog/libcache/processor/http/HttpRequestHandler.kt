@@ -32,12 +32,14 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
 
             val responseHeaders = newResponseHeaders(adjustRange)
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
-            LogUtil.i("process() 响应头:$responseHeaders", TAG)
-            if (fullUseCache(adjustRange)) {
+            LogUtil.i("process()请求:${request}\n调整范围:$adjustRange\n响应头:$responseHeaders", TAG)
+        //    if (fullUseCache(adjustRange)) {
+              //  LogUtil.i(TAG,"完全使用缓存")
                 responseByFullUseCache(out, adjustRange)
-            } else {
-                responseWithCache(out, adjustRange)
-            }
+//            } else {
+//                LogUtil.i(TAG,"部分使用缓存并开始读取资源")
+//                responseWithCache(out, adjustRange)
+//            }
         } finally {
             finishProcessRequest()
         }

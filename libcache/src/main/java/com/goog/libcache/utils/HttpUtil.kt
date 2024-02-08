@@ -56,12 +56,14 @@ object HttpUtil {
             throw IllegalArgumentException("start must >=0")
         }
         val builder = StringBuilder()
+        var pair=true
         if (start > 0 || total < start||total<end) {
             builder.append("HTTP/1.1 206 Partial Content\r\n")
         } else {
             if (end < total) {
                 builder.append("HTTP/1.1 206 Partial Content\r\n")
             } else {
+                pair=false
                 builder.append("HTTP/1.1 200 OK\r\n")
             }
         }
@@ -70,6 +72,7 @@ object HttpUtil {
             builder.append("Content-Type: $mime\r\n")
         }
         builder.append("Accept-Ranges: bytes\r\n")
+        builder.append("Connection: keep-alive\r\n")
 
         if (end > start) {
             var length = end - start
@@ -77,11 +80,14 @@ object HttpUtil {
                 length += 1
             }
             builder.append("Content-Length: ").append(length).append("\r\n")
-            if (total > 0) {
-                builder.append("Content-Range: bytes ").append("$start-$end/$total\r\n")
-            } else {
-                builder.append("Content-Range: bytes ").append("$start-$end/*\r\n")
+            if(pair){
+                if (total > 0) {
+                    builder.append("Content-Range: bytes ").append("$start-$end/$total\r\n")
+                } else {
+                    builder.append("Content-Range: bytes ").append("$start-$end/*\r\n")
+                }
             }
+
         }
         builder.append("\r\n")
         return builder.toString()
@@ -155,11 +161,8 @@ object HttpUtil {
 
     fun parseProxyRequest(socket: Socket): LocalRequest {
         val request = rawHttp.parseRequest(socket.getInputStream())
-        LogUtil.i("代理请求详情:${request}", TAG)
-
         val method: String = request.method
         val url: String = parseProxyUrl(request.uri.toString())
-        LogUtil.i("真实地址:$url", TAG)
         val rawHeader = request.headers
         val headers: MutableMap<String, String> = mutableMapOf()
         rawHeader.forEach { s, s2 ->

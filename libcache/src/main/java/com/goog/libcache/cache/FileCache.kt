@@ -3,6 +3,8 @@ package com.goog.libcache.cache
 import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
 import com.google.common.collect.BoundType
 import com.google.common.collect.Range
 import com.google.common.collect.TreeRangeSet
@@ -88,37 +90,21 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
 
     //调整优化数据区间
     override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
+
+
         val rangeList = rangeInfo.getRanges()
 
-        var s = range.lowerEndpoint()
-        if (range.lowerBoundType() == BoundType.OPEN) {
-            s += 1
-        }
-        var e = range.upperEndpoint()
-        if (e <= 0) {
-            e = sourceLength
-            if (e <= 0) {
-                e = s + 50 * 1024 * 1024
-            }
-        } else {
-            if (range.upperBoundType() == BoundType.OPEN) {
-                e -= 1
-            }
-        }
+        val s = range.lowerClose()
+        val e = range.upperClose()
         if (rangeList.isEmpty()) {
             return listOf(Range.closed(s, e))
         }
         val tmpRange = TreeRangeSet.create<Long>()
         tmpRange.add(Range.closed(s, e))
+
         for (item in rangeList) {
-            var ss = item.lowerEndpoint()
-            if (item.lowerBoundType() == BoundType.OPEN) {
-                ss += 1
-            }
-            var ee = item.upperEndpoint()
-            if (item.upperBoundType() == BoundType.OPEN) {
-                ee -= 1
-            }
+            val ss = item.lowerClose()
+            val ee = item.upperClose()
             tmpRange.remove(Range.closed(ss, ee))
         }
         return tmpRange.asDescendingSetOfRanges().toList()

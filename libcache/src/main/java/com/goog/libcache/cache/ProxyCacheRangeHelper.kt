@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.goog.libcache.utils.ContextUtil
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
 import com.google.common.collect.BoundType
 import com.google.common.collect.Range
 
@@ -45,7 +47,7 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
 
 
     fun deleteAll(url: String) {
-        db.execSQL("delete from $TABLE where $COLUMN_URL==$url")
+        db.execSQL("delete from $TABLE where $COLUMN_URL==\"$url\"")
     }
 
     fun insertAll(url: String, ranges: Set<Range<Long>>) {
@@ -54,17 +56,8 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
             try {
                 values.clear()
                 values.put(COLUMN_URL, url)
-                var s = item.lowerEndpoint()
-                if (item.lowerBoundType() == BoundType.OPEN) {
-                    s += 1
-                }
-                var e = item.upperEndpoint()
-                if (item.upperBoundType() == BoundType.OPEN) {
-                    e -= 1
-                }
-
-                values.put(COLUMN_START, s)
-                values.put(COLUMN_END, e)
+                values.put(COLUMN_START, item.lowerClose())
+                values.put(COLUMN_END, item.upperClose())
                 db.insert(TABLE, null, values)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -74,7 +67,7 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
 
     fun queryAll(url: String): List<Range<Long>> {
         val list = mutableListOf<Range<Long>>()
-        val sql = "select * from $TABLE where $COLUMN_URL==$url"
+        val sql = "select * from $TABLE where $COLUMN_URL==\"$url\""
         val cursor = db.rawQuery(sql, null)
         while (cursor.moveToNext()) {
             val start = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_START))

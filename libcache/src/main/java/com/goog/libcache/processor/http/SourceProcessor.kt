@@ -41,8 +41,9 @@ abstract class SourceProcessor(val env: ProxyEnv, val cache: Cache, val source: 
                 throw IllegalStateException("未知异常")
             }
             for (item in optRange) {
+                LogUtil.i(TAG,"localRange:$item")
                 env.submitJob {
-                    readSourceAsync(item)
+                    readSourceAsync(Range.closed(item.lowerEndpoint(),item.upperEndpoint()))
                 }
             }
         }

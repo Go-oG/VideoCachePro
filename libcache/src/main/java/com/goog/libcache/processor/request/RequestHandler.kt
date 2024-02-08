@@ -43,7 +43,6 @@ abstract class RequestHandler(val url: String, val env: ProxyEnv) {
     @CallSuper
     open fun shutdown() {
         listenerList.clear()
-
     }
 
     private class UiListenerHandler(private val url: String, listeners: List<CacheListener>) :
