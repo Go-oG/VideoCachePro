@@ -1,64 +1,99 @@
-package com.goog.libcache.processor.http
+package com.goog.libcache.handler.http
 
 import androidx.annotation.CallSuper
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.cache.Cache
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
+import com.goog.libcache.model.ClosedRange
+import com.goog.libcache.model.RequestRange
 import com.goog.libcache.source.Source
 import com.goog.libcache.utils.LogUtil
 import com.goog.libcache.utils.NormalUtil
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
+import java.io.OutputStream
 import java.lang.IllegalStateException
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 ///实现缓存
-abstract class SourceProcessor(val env: ProxyEnv, val cache: Cache, val source: Source) {
-    protected val TAG = this::class.java.simpleName
+abstract class CacheSource(val env: ProxyEnv, val cache: Cache, val source: Source) {
+    protected val TAG: String = this::class.java.simpleName
     protected val wc = Object()
     protected val stopLock = Object()
-
     protected val readSourceErrorsCount: AtomicInteger = AtomicInteger()
+
     protected val stoppedFlag = AtomicBoolean(false)
-    protected val cachePercent = AtomicInteger(-1)
+
+    protected val cachePercent = AtomicInteger(0)
+
     protected var mCacheListener: CacheListener? = null
 
     @Volatile
     private var sourceReaderThread: Thread? = null
 
+    ///存储jiangq
+    private val pendingLoadSet:Set<Range<Long>> =CopyOnWriteArraySet()
+
+
+
+
+    open fun read(out: OutputStream, range: ClosedRange) {
+        loadSegmentSourceAsyncIfNeed(range)
+
+        var readOffset = range.start
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var readBytes: Int
+        while (true) {
+            readBytes = read(readOffset, buffer, buffer.size)
+            if (readBytes == -1) {
+                break
+            }
+            out.write(buffer, 0, readBytes)
+            readOffset += readBytes.toLong()
+        }
+        out.flush()
+    }
+
     open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
         NormalUtil.assertBuffer(buffer, readOffset, length)
-        val range = Range.closed(readOffset, readOffset + length-1)
-
-        if (!cache.hasRange(range)) {
-            val optRange = cache.optRange(range, source.length())
-
-            if (optRange.isEmpty()) {
-                LogUtil.i("read() ${optRange.joinToString()}",TAG)
-                throw IllegalStateException("未知异常")
-            }
-            for (item in optRange) {
-                LogUtil.i(TAG,"localRange:$item")
-                env.submitJob {
-                    readSourceAsync(Range.closed(item.lowerEndpoint(),item.upperEndpoint()))
-                }
-            }
-        }
-
+        val range = Range.closed(readOffset, readOffset + length - 1)
         while (!cache.hasRange(range) && !stoppedFlag.get()) {
             waitDatCacheAvailable()
             checkReadSourceErrorsCount()
         }
-
         val read = cache.read(readOffset, buffer, length)
         if (cache.isCompleted() && cachePercent.get() != 100) {
             cachePercent.set(100)
             onCachePercentChanged(100)
         }
         return read
+    }
+
+    @Synchronized
+    private fun loadSegmentSourceAsyncIfNeed(requestRange: ClosedRange) {
+        val range = Range.closed(requestRange.start, requestRange.end)
+        if (cache.hasRange(range)) {
+            return
+        }
+
+        val optRange = cache.optRange(range, source.length())
+
+        if (optRange.isEmpty()) {
+            LogUtil.i("read() ${optRange.joinToString()}", TAG)
+            throw IllegalStateException("未知异常")
+        }
+
+        for (item in optRange) {
+            LogUtil.i(TAG, "localRange:$item")
+            env.taskPool.submitTask {
+                readSourceAsync(Range.closed(item.lowerEndpoint(), item.upperEndpoint()))
+            }
+        }
+
     }
 
     @CallSuper
@@ -197,6 +232,5 @@ abstract class SourceProcessor(val env: ProxyEnv, val cache: Cache, val source: 
     protected open fun onError(e: Throwable?) {
         LogUtil.e("ProxyCache error", e, TAG)
     }
-
 
 }

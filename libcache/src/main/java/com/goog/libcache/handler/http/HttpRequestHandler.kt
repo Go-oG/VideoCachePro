@@ -1,10 +1,10 @@
-package com.goog.libcache.processor.http
+package com.goog.libcache.handler.http
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.cache.FileCache
-import com.goog.libcache.http.LocalRequest
+import com.goog.libcache.components.httpclient.LocalRequest
 import com.goog.libcache.model.RequestRange
-import com.goog.libcache.processor.request.RequestHandler
+import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.utils.LogUtil
@@ -16,26 +16,33 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
+///缓存实现相关
 open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
 
     @Volatile
-    private var sourceProcessor: SourceProcessor? = null
+    private var cacheSource: CacheSource? = null
 
     protected val clientsCount = AtomicInteger(0)
 
     override fun process(request: LocalRequest) {
-        startProcessRequest()
+        createCacheSourceIfNeed()
+        clientsCount.incrementAndGet()
         try {
-            clientsCount.incrementAndGet()
             val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
             val adjustRange = adjustRange(request.range)
-
             val responseHeaders = newResponseHeaders(adjustRange)
+
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
-            LogUtil.i("process()请求:${request}\n调整范围:$adjustRange\n响应头:$responseHeaders", TAG)
-        //    if (fullUseCache(adjustRange)) {
-              //  LogUtil.i(TAG,"完全使用缓存")
-                responseByFullUseCache(out, adjustRange)
+            LogUtil.i("\nprocess()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders", TAG)
+
+            responseByCacheSource(out, adjustRange)
+
+            //  responseByOriginServer(out, adjustRange)
+
+            //    if (fullUseCache(adjustRange)) {
+            //  LogUtil.i(TAG,"完全使用缓存")
+
+            //  responseByFullUseCache(out, adjustRange)
 //            } else {
 //                LogUtil.i(TAG,"部分使用缓存并开始读取资源")
 //                responseWithCache(out, adjustRange)
@@ -46,7 +53,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
     }
 
     private fun adjustRange(range: RequestRange): RequestRange {
-        val processor = sourceProcessor!!
+        val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
         val s = range.start
         var e = range.end
@@ -57,31 +64,75 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         if (e <= s) {
             e = s + 30 * 1024 * 1024
         }
-
         if (sourceLength in s..<e) {
             e = sourceLength
         }
-
         if (e < 0) {
             throw IllegalStateException()
         }
-
         return RequestRange(s, e)
 
     }
 
+    ///通过CacheSource实现数据缓存和读取
+    protected fun responseByCacheSource(out: OutputStream, range: RequestRange) {
+        var readOffset = range.start
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val processor = cacheSource!!
+        var readBytes: Int
+        while (true) {
+            readBytes = processor.read(readOffset, buffer, buffer.size)
+            if (readBytes == -1) {
+                break
+            }
+            out.write(buffer, 0, readBytes)
+            readOffset += readBytes.toLong()
+        }
+        out.flush()
+    }
+
+
+
+    ///该方法为直接转发服务端数据(不做任何缓存)
+    protected fun responseByOriginServer(out: OutputStream, range: RequestRange) {
+        range.checkRange()
+        val urlSource = HttpUrlSource(url, env)
+        try {
+            urlSource.open(range.start, range.end)
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var readBytes: Int
+            while (true) {
+                readBytes = urlSource.read(buffer)
+                if (readBytes == -1) {
+                    break
+                }
+                out.write(buffer, 0, readBytes)
+                out.flush()
+            }
+            out.flush()
+        } finally {
+            urlSource.close()
+        }
+    }
 
     @Synchronized
-    private fun startProcessRequest() {
-        sourceProcessor = this.sourceProcessor ?: newSourceProcessor()
+    private fun createCacheSourceIfNeed() {
+        if (this.cacheSource != null) {
+            return
+        }
+        val source = HttpUrlSource(url, env)
+        val cache = FileCache(url, env)
+        val sourceProcessor = HttpCacheSource(env, cache, source)
+        sourceProcessor.setCacheListener(uiCacheListener)
+        this.cacheSource = sourceProcessor
     }
 
     override fun shutdown() {
         super.shutdown()
         clientsCount.set(0)
-        sourceProcessor?.removeCacheListener()
-        sourceProcessor?.shutdown()
-        sourceProcessor = null
+        cacheSource?.removeCacheListener()
+        cacheSource?.shutdown()
+        cacheSource = null
     }
 
     override fun oneOffHandleProcessor() = false
@@ -93,17 +144,9 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
     @Synchronized
     private fun finishProcessRequest() {
         if (clientsCount.decrementAndGet() <= 0) {
-            sourceProcessor?.shutdown()
-            sourceProcessor = null
+            cacheSource?.shutdown()
+            cacheSource = null
         }
-    }
-
-    private fun newSourceProcessor(): SourceProcessor {
-        val source = HttpUrlSource(url, env)
-        val cache = FileCache(url, env)
-        val sourceProcessor = HttpSourceProcessor(env, cache, source)
-        sourceProcessor.setCacheListener(uiCacheListener)
-        return sourceProcessor
     }
 
     //判断是否完全使用缓存
@@ -111,7 +154,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         if (range.start !in 0..range.end) {
             throw IllegalStateException()
         }
-        val processor = sourceProcessor!!
+        val processor = cacheSource!!
         return processor.cache.hasRange(Range.closed(range.start, range.end))
     }
 
@@ -119,57 +162,12 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         if (range.start !in 0..range.end) {
             throw IllegalStateException()
         }
-        val processor = sourceProcessor!!
+        val processor = cacheSource!!
 
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
         return HttpUtil.buildResponseHeader(range.start, range.end, totalLength, mime)
     }
-
-    protected fun responseByFullUseCache(out: OutputStream, range: RequestRange) {
-        var readOffset = range.start
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        val processor = sourceProcessor!!
-        var remainLen=range.end-range.start
-
-        var readBytes: Int
-        while (true) {
-            var bufferSize=remainLen
-            if(bufferSize> DEFAULT_BUFFER_SIZE){
-                bufferSize= DEFAULT_BUFFER_SIZE.toLong()
-            }
-            readBytes = processor.read(readOffset, buffer, bufferSize.toInt())
-            if (readBytes == -1) {
-                break
-            }
-            out.write(buffer, 0, readBytes)
-            remainLen-=readBytes
-            readOffset += readBytes.toLong()
-        }
-        out.flush()
-    }
-
-    protected fun responseWithCache(out: OutputStream, range: RequestRange) {
-        range.checkRange()
-        val httpUrlSource = HttpUrlSource(url, env)
-        try {
-            httpUrlSource.open(range.start, range.end)
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var readBytes: Int
-            while (true){
-                readBytes=httpUrlSource.read(buffer)
-                if(readBytes==-1){
-                    break
-                }
-                out.write(buffer, 0, readBytes)
-            }
-            out.flush()
-        } finally {
-            httpUrlSource.close()
-        }
-    }
-
-
 
     private fun format(pattern: String, vararg args: Any): String {
         return String.format(Locale.US, pattern, *args)

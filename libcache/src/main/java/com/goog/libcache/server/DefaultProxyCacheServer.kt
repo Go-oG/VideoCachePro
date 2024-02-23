@@ -1,6 +1,8 @@
-package com.goog.libcache
+package com.goog.libcache.server
 
 import android.net.Uri
+import com.goog.libcache.PackagePrivate
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.utils.LogUtil
@@ -102,7 +104,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 
     private fun touchFileSafely(cacheFile: File) {
         try {
-            env.diskUsage.touch(env.cacheRoot,cacheFile)
+            env.cacheStrategy.touchFile(cacheFile)
         } catch (e: IOException) {
             LogUtil.e("Error touching file $cacheFile", e,TAG)
         }
@@ -113,7 +115,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         try {
             while (!Thread.currentThread().isInterrupted) {
                 val socket = serverSocket.accept()
-                env.submitJob(SocketProcessorRunnable(socket))
+                env.taskPool.submitTask(SocketProcessorRunnable(socket))
             }
             serverRunning.set(false)
         } catch (e: IOException) {
@@ -135,7 +137,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {
-                dispatch(env, localRequest)
+            dispatchRequest(env, localRequest)
           //  }
         } catch (e: SocketException) {
             env.notifyError(

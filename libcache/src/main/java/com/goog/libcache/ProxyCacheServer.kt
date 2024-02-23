@@ -1,26 +1,25 @@
 package com.goog.libcache
 
-import com.goog.libcache.processor.request.DefaultRequestHandlerFactory
-import com.goog.libcache.processor.request.RequestHandlerFactory
-import com.goog.libcache.diskusage.DiskUsage
-import com.goog.libcache.diskusage.UnlimitedDiskUsage
-import com.goog.libcache.file.DefaultFileNameGenerator
-import com.goog.libcache.file.FileNameGenerator
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.http.client.DefaultHttpClient
-import com.goog.libcache.http.client.HttpClient
-import com.goog.libcache.http.header.DefaultHeadersInjector
-import com.goog.libcache.http.header.HeaderInjector
-import com.goog.libcache.infoprovider.DatabaseSourceInfoProvider
-import com.goog.libcache.infoprovider.SourceInfoProvider
+import com.goog.libcache.handler.DefaultRequestHandlerFactory
+import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.components.CacheStrategy
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.TaskPool
+import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.components.httpclient.DefaultHttpClient
+import com.goog.libcache.components.httpclient.HttpClient
+import com.goog.libcache.components.infoprovider.DefaultSourceInfoProvider
+import com.goog.libcache.components.infoprovider.SourceInfoProvider
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
+import com.goog.libcache.server.DefaultProxyCacheServer
 import com.goog.libcache.utils.ContextUtil
 import java.io.File
 
+
 interface ProxyCacheServer {
 
-    fun dispatch(env: ProxyEnv, request: LocalRequest)
+    fun dispatchRequest(env: ProxyEnv, request: LocalRequest)
 
     fun addCacheListener(cacheListener: CacheListener, url: String?)
 
@@ -53,32 +52,23 @@ interface ProxyCacheServer {
 
     fun isAlive(): Boolean
 
-
     class Builder {
-        var maxReadErrorCount: Int? = null
-        var cacheRoot: File? = null
-        var fileNameGenerator: FileNameGenerator? = null
-        var diskUsage: DiskUsage? = null
-        var sourceInfoProvider: SourceInfoProvider? = null
-        var headerInjector: HeaderInjector? = null
+        var cacheStrategy: CacheStrategy? = null
+        var taskPool: TaskPool? = null
         var httpClient: HttpClient? = null
-        var threadCount: Int? = null
+        var sourceInfoProvider: SourceInfoProvider? = null
+        var maxReadErrorCount: Int? = null
         var socketMaxConnectCount: Int? = null
         var errorListener: ErrorListener? = null
-        var maxRedirectCount: Int? = null
 
         private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
 
-
         @OptIn(PackagePrivate::class)
         fun build(): ProxyCacheServer {
+            val cacheStrategy = cacheStrategy ?: CacheStrategy()
+            val pool = taskPool ?: TaskPool()
             val client = httpClient ?: DefaultHttpClient()
-            val fileRoot = cacheRoot ?: obtainCacheRoot()
-            val nameGenerator = fileNameGenerator ?: DefaultFileNameGenerator()
-            val disk = diskUsage ?: UnlimitedDiskUsage()
-            val infoProvider = sourceInfoProvider ?: DatabaseSourceInfoProvider(ContextUtil.getApp())
-            val header = headerInjector ?: DefaultHeadersInjector()
-
+            val infoProvider = sourceInfoProvider ?: DefaultSourceInfoProvider(ContextUtil.getApp())
             val factoryList = if (handlerFactoryList.isEmpty()) {
                 listOf(DefaultRequestHandlerFactory())
             } else {
@@ -87,17 +77,17 @@ interface ProxyCacheServer {
 
             val config = ProxyEnv(
                     maxReadErrorCount ?: 2,
-                    threadCount ?: 8,
-                    socketMaxConnectCount ?: 12,
-                    maxRedirectCount ?: 5,
-                    fileRoot, nameGenerator, disk, infoProvider, header, client,
-                    factoryList, errorListener)
+                    socketMaxConnectCount ?: 8,
+                    cacheStrategy, pool,
+                    client, infoProvider, factoryList, errorListener)
+
             return DefaultProxyCacheServer(config)
         }
 
-        fun addRequestHandlerFactory(factory: RequestHandlerFactory): Builder {
+        ///后添加的在最前面
+        fun addHandlerFactory(factory: RequestHandlerFactory): Builder {
             handlerFactoryList.remove(factory)
-            handlerFactoryList.add(factory)
+            handlerFactoryList.add(0, factory)
             return this
         }
 

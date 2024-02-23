@@ -1,5 +1,6 @@
-package com.goog.libcache
+package com.goog.libcache.server
 
+import com.goog.libcache.PackagePrivate
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector

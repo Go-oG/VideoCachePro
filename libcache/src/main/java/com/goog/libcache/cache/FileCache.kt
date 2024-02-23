@@ -1,6 +1,6 @@
 package com.goog.libcache.cache
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.utils.NormalUtil
 import com.goog.libcache.utils.lowerClose

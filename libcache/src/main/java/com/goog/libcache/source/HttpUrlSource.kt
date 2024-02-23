@@ -1,14 +1,10 @@
 package com.goog.libcache.source
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.model.CacheException
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.model.HttpResponse
 import com.goog.libcache.model.RequestRange
 import com.goog.libcache.model.SourceInfo
-import java.io.ByteArrayInputStream
-import java.io.InputStream
 import java.lang.IllegalArgumentException
-import java.util.concurrent.ConcurrentHashMap
 
 ///代表一个http资源片段
 class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
@@ -18,14 +14,9 @@ class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
     ///用于存放不同索引对应的资源
     private var stopFlag = false
 
-    private var sourceInfo: SourceInfo
+    private var sourceInfo: SourceInfo = env.sourceInfoProvider.getInfo(url, env)
 
     private var response: HttpResponse? = null
-
-    init {
-        this.sourceInfo = fetchSourceInfo()
-        env.sourceInfoProvider.putInfo(sourceInfo.url, sourceInfo)
-    }
 
     override fun open(start: Long, end: Long) {
         if (start < 0) {
@@ -34,13 +25,14 @@ class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
         if (end < start) {
             throw IllegalArgumentException("end must > start, current end is $end current start:$start")
         }
-        response = openConnection(RequestRange(start, end))
+
+        val header=env.httpClient.obtainHeaders(url)
+        response= env.httpClient.getRequest(url, RequestRange(start, end), header)
 
     }
 
     override fun read(buffer: ByteArray): Int {
         val res = response ?: throw NullPointerException("你是否忘记调用Open")
-
         return res.body.inputStream.read(buffer, 0, buffer.size)
     }
 
@@ -64,17 +56,9 @@ class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
         return sourceInfo.mime
     }
 
-    private fun fetchSourceInfo(): SourceInfo {
-        val response = env.httpClient.headRequest(url, env.generateHeader(url))
-        return SourceInfo(url, response.body.contentLength, response.body.contentType)
-    }
-
-    private fun openConnection(byteRange: RequestRange?): HttpResponse {
-       return env.httpClient.getRequest(url, byteRange, env.generateHeader(url))
-    }
-
     override fun toString(): String {
         return "HttpUrlSource{sourceInfo='$sourceInfo}"
     }
+
 
 }

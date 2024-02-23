@@ -1,17 +1,18 @@
-package com.goog.libcache.processor.request
+package com.goog.libcache.handler
 
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 abstract class RequestHandler(val url: String, val env: ProxyEnv) {
     protected val TAG = this::class.java.simpleName
+
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
 
     protected val uiCacheListener: CacheListener

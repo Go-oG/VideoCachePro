@@ -1,8 +1,8 @@
-package com.goog.libcache.processor.request
+package com.goog.libcache.handler
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.processor.http.HttpRequestHandler
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.handler.http.HttpRequestHandler
 
 class DefaultRequestHandlerFactory : RequestHandlerFactory {
     override fun obtainHandler(config: ProxyEnv, request: LocalRequest): RequestHandler {

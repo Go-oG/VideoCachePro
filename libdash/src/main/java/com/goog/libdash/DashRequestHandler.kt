@@ -1,14 +1,15 @@
 package com.goog.libdash
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.processor.request.MediaIndexFileHandler
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.utils.HttpUtil
 
-class DashRequestHandler(url: String, config: ProxyEnv) : MediaIndexFileHandler(url, config) {
+class DashRequestHandler(url: String, config: ProxyEnv) : ManifestRequestHandler(url, config) {
 
     override fun process(request: LocalRequest) {
-        val response = env.httpClient.getRequest(request.url, null, env.headerInjector.addHeaders(request.url))
+        val header = env.httpClient.obtainHeaders(request.url)
+        val response = env.httpClient.getRequest(request.url, null, header)
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return

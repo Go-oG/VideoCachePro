@@ -1,11 +1,14 @@
-package com.goog.libcache.processor.request
+package com.goog.libcache.handler
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.utils.LogUtil
 
-abstract class MediaIndexFileHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
+/**
+ * 专门用于处理类似DASH、HLS等文本清单的CacheClient
+ */
+abstract class ManifestRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
 
     override fun process(request: LocalRequest) {
 

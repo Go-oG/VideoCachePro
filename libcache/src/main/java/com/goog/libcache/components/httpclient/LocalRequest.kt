@@ -1,4 +1,4 @@
-package com.goog.libcache.http
+package com.goog.libcache.components.httpclient
 
 import com.goog.libcache.model.RequestRange
 import java.io.InputStream

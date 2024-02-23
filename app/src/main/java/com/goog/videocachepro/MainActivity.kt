@@ -16,7 +16,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         findViewById<View>(R.id.normalBTN).setOnClickListener {
-            play("http://vjs.zencdn.net/v/oceans.mp4")
+            //play("http://vjs.zencdn.net/v/oceans.mp4")
+            play("http://demo-videos.qnsdk.com/only-video-1080p-60fps.m4s")
         }
         findViewById<View>(R.id.hlsBTN).setOnClickListener {
             play("http://devimages.apple.com/iphone/samples/bipbop/gear1/prog_index.m3u8")
@@ -51,7 +52,7 @@ class MainActivity : AppCompatActivity() {
             .setUri(proxyUrl)
             .build()
         player.setMediaItem(source)
-        player.playWhenReady=true
         player.prepare()
+        player.playWhenReady=true
     }
 }

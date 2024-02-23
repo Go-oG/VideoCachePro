@@ -1,8 +1,11 @@
-package com.goog.libcache
+package com.goog.libcache.server
 
-import com.goog.libcache.http.LocalRequest
+import com.goog.libcache.PackagePrivate
+import com.goog.libcache.ProxyCacheServer
+import com.goog.libcache.components.httpclient.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.processor.request.RequestHandler
+import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.utils.LogUtil
 import java.io.File
 import java.lang.Exception
@@ -11,17 +14,19 @@ import java.util.concurrent.ConcurrentHashMap
 @PackagePrivate
 abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     protected val TAG=this::class.java.simpleName
+
     private val lockObj = Object()
 
     private val processorMap: MutableMap<String, RequestHandler> = ConcurrentHashMap()
 
-    override fun dispatch(env: ProxyEnv, request: LocalRequest) {
+    override fun dispatchRequest(env: ProxyEnv, request: LocalRequest) {
         val processor = processorMap[request.url]
         if (processor != null) {
             processor.process(request)
             return
         }
-        for (factory in env.requestHandlerFactoryList) {
+
+        for (factory in env.handlerFactoryList) {
             val handler = factory.obtainHandler(env, request)
             if (handler != null && !handler.oneOffHandleProcessor()) {
                 processorMap[request.url] = handler
@@ -32,7 +37,6 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
             }
         }
         throw NullPointerException("can not find RequestHandler")
-
     }
 
     override fun addCacheListener(cacheListener: CacheListener, url: String?) {
@@ -124,9 +128,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     }
 
     override fun getCacheFile(url: String): File {
-        val cacheDir = env.cacheRoot
-        val fileName = env.fileNameGenerator.generate(url)
-        return File(cacheDir, fileName)
+        return env.cacheStrategy.generateCacheFile(url)
     }
 
     private fun getClients(url: String): RequestHandler? {

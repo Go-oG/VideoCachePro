@@ -1,16 +1,17 @@
-package com.goog.libcache.infoprovider
+package com.goog.libcache.components.infoprovider
 
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.model.SourceInfo
-import com.goog.libcache.utils.CheckUtil.checkAllNotNull
 import kotlin.jvm.internal.Intrinsics
 
-class DatabaseSourceInfoProvider(context: Context) :
-    SQLiteOpenHelper(context, "AndroidVideoCache.db", null, 1), SourceInfoProvider {
+class DefaultSourceInfoProvider(context: Context) :
+    SQLiteOpenHelper(context, "VideoCachePro.db", null, 1),
+    SourceInfoProvider {
 
     override fun onCreate(db: SQLiteDatabase) {
         Intrinsics.checkNotNull(db)
@@ -21,33 +22,38 @@ class DatabaseSourceInfoProvider(context: Context) :
         throw IllegalStateException("Should not be called. There is no any migration")
     }
 
-    override fun getInfo(url: String): SourceInfo? {
-        Intrinsics.checkNotNull(url)
+    override fun getInfo(url: String, env: ProxyEnv): SourceInfo {
         var cursor: Cursor? = null
-        return try {
+        var info: SourceInfo? = try {
             cursor = readableDatabase.query(TABLE,
-                    ALL_COLUMNS, COLUMN_URL + "=?",
+                    ALL_COLUMNS, "$COLUMN_URL=?",
                     arrayOf(url), null, null, null)
             if (cursor == null || !cursor.moveToFirst()) null else convert(cursor)
         } finally {
             cursor?.close()
         }
+        if (info != null) {
+            return info
+        }
+
+        val header = env.httpClient.obtainHeaders(url)
+        val response = env.httpClient.headRequest(url, header)
+        info= SourceInfo(url, response.body.contentLength, response.body.contentType)
+        putInfo(url,info)
+        return info
     }
 
     override fun putInfo(url: String, sourceInfo: SourceInfo) {
-        checkAllNotNull(url, sourceInfo)
-        val sourceInfoFromDb = getInfo(url)
-        val exist = sourceInfoFromDb != null
-        val contentValues = convert(sourceInfo)
-        if (exist) {
-            writableDatabase.update(TABLE, contentValues, COLUMN_URL + "=?", arrayOf(url))
-        } else {
-            writableDatabase.insert(TABLE, null, contentValues)
-        }
+        deleteInfo(url)
+        val values = ContentValues()
+        values.put(COLUMN_URL, sourceInfo.url)
+        values.put(COLUMN_LENGTH, sourceInfo.length)
+        values.put(COLUMN_MIME, sourceInfo.mime)
+        writableDatabase.insert(TABLE, null, values)
     }
 
     override fun deleteInfo(url: String) {
-
+        writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL=$url ")
     }
 
     override fun release() {
@@ -58,16 +64,7 @@ class DatabaseSourceInfoProvider(context: Context) :
         return SourceInfo(
                 cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_URL)),
                 cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LENGTH)),
-                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME))
-        )
-    }
-
-    private fun convert(sourceInfo: SourceInfo?): ContentValues {
-        val values = ContentValues()
-        values.put(COLUMN_URL, sourceInfo!!.url)
-        values.put(COLUMN_LENGTH, sourceInfo.length)
-        values.put(COLUMN_MIME, sourceInfo.mime)
-        return values
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME)))
     }
 
     companion object {

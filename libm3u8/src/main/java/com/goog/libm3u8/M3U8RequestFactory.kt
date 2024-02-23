@@ -1,12 +1,13 @@
 package com.goog.libm3u8
 
 import android.net.Uri
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.processor.request.RequestHandler
-import com.goog.libcache.processor.request.RequestHandlerFactory
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.handler.RequestHandlerFactory
 
 class M3U8RequestFactory : RequestHandlerFactory {
+
     override fun obtainHandler(config: ProxyEnv, request: LocalRequest): RequestHandler? {
         if (!isM3u8Request(request)) {
             return null

@@ -15,7 +15,7 @@ object FileUtil {
         var result: List<File> = LinkedList()
         val files = directory.listFiles()
         if (files != null) {
-            result = Arrays.asList(*files)
+            result = listOf(*files)
             Collections.sort(result, LastModifiedComparator())
         }
         return result

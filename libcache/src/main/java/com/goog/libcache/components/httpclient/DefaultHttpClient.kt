@@ -1,4 +1,4 @@
-package com.goog.libcache.http.client
+package com.goog.libcache.components.httpclient
 
 import com.goog.libcache.model.HttpResponse
 import com.goog.libcache.model.HttpResponseBody
@@ -25,6 +25,10 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
             this.client = client
         }
 
+    }
+
+    override fun obtainHeaders(url: String): Map<String, String>? {
+        return null
     }
 
     override fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): HttpResponse {

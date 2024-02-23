@@ -1,18 +1,12 @@
 package com.goog.libcache.utils
 
 import android.net.Uri
-import android.util.Base64
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.model.ByteRange
+import com.goog.libcache.components.httpclient.LocalRequest
 import com.goog.libcache.model.RequestRange
 import rawhttp.core.RawHttp
 import rawhttp.core.RawHttpHeaders
-import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
 import java.lang.IllegalArgumentException
 import java.lang.StringBuilder
-import java.lang.UnsupportedOperationException
 import java.net.Socket
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -51,21 +45,22 @@ object HttpUtil {
         return builder.toString()
     }
 
+    /**
+     * 根据参数 构建响应头，start和end都应该为闭区间数值
+     */
     fun buildResponseHeader(start: Long, end: Long, total: Long, mime: String?): String {
         if (start < 0) {
             throw IllegalArgumentException("start must >=0")
         }
+
         val builder = StringBuilder()
-        var pair=true
-        if (start > 0 || total < start||total<end) {
-            builder.append("HTTP/1.1 206 Partial Content\r\n")
+
+        var pair = true
+        if (start == 0L && (end + 1) >= total && total > 0) {
+            builder.append("HTTP/1.1 200 OK\r\n")
+            pair = false
         } else {
-            if (end < total) {
-                builder.append("HTTP/1.1 206 Partial Content\r\n")
-            } else {
-                pair=false
-                builder.append("HTTP/1.1 200 OK\r\n")
-            }
+            builder.append("HTTP/1.1 206 Partial Content\r\n")
         }
 
         if (!mime.isNullOrBlank()) {
@@ -75,20 +70,21 @@ object HttpUtil {
         builder.append("Connection: keep-alive\r\n")
 
         if (end > start) {
-            var length = end - start
-            if (end < total) {
-                length += 1
+            var ee = end
+            if (total in 1..ee) {
+                ee = total - 1
             }
+            val length = ee - start + 1
             builder.append("Content-Length: ").append(length).append("\r\n")
-            if(pair){
+            if (pair) {
                 if (total > 0) {
-                    builder.append("Content-Range: bytes ").append("$start-$end/$total\r\n")
+                    builder.append("Content-Range: bytes ").append("$start-$ee/$total\r\n")
                 } else {
-                    builder.append("Content-Range: bytes ").append("$start-$end/*\r\n")
+                    builder.append("Content-Range: bytes ").append("$start-$ee/*\r\n")
                 }
             }
-
         }
+
         builder.append("\r\n")
         return builder.toString()
     }

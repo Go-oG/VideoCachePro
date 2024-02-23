@@ -1,10 +1,10 @@
 package com.goog.libdash
 
 import android.net.Uri
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.http.LocalRequest
-import com.goog.libcache.processor.request.RequestHandler
-import com.goog.libcache.processor.request.RequestHandlerFactory
+import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.handler.RequestHandlerFactory
 
 class DashRequestFactory : RequestHandlerFactory {
 

@@ -10,6 +10,7 @@
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
+        app:resize_mode="zoom"
         android:layout_height="220dp" />
 
     <Button
