@@ -1,14 +1,14 @@
 package com.goog.libcache.handler.http
 
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.cache.FileCache
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.model.RequestRange
 import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.model.ClosedRange
 import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.utils.HttpUtil
-import com.goog.libcache.utils.LogUtil
-import com.google.common.collect.Range
+import com.goog.libcache.components.logger.ProxyLogger
 import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.lang.IllegalStateException
@@ -31,71 +31,51 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
             val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
             val adjustRange = adjustRange(request.range)
             val responseHeaders = newResponseHeaders(adjustRange)
-
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
-            LogUtil.i("\nprocess()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders", TAG)
-
-            responseByCacheSource(out, adjustRange)
-
-            //  responseByOriginServer(out, adjustRange)
-
-            //    if (fullUseCache(adjustRange)) {
-            //  LogUtil.i(TAG,"完全使用缓存")
-
-            //  responseByFullUseCache(out, adjustRange)
-//            } else {
-//                LogUtil.i(TAG,"部分使用缓存并开始读取资源")
-//                responseWithCache(out, adjustRange)
-//            }
+            ProxyLogger.i(
+                "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
+            )
+            if (canUseCache(adjustRange)) {
+                responseByCacheSource(out, adjustRange)
+            } else {
+                responseByOriginServer(out, adjustRange)
+            }
         } finally {
             finishProcessRequest()
         }
     }
 
-    private fun adjustRange(range: RequestRange): RequestRange {
+    protected fun adjustRange(range: RequestRange): ClosedRange {
         val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
         val s = range.start
         var e = range.end
         if (s in 0..e) {
-            return range
+            return ClosedRange(s, e)
         }
 
         if (e <= s) {
-            e = s + 30 * 1024 * 1024
+            e = s + env.cacheStrategy.getSegmentMaxSize(processor.source.getInfo())
         }
         if (sourceLength in s..<e) {
-            e = sourceLength
+            e = sourceLength - 1
         }
         if (e < 0) {
             throw IllegalStateException()
         }
-        return RequestRange(s, e)
+        return ClosedRange(s, e)
 
     }
 
     ///通过CacheSource实现数据缓存和读取
-    protected fun responseByCacheSource(out: OutputStream, range: RequestRange) {
-        var readOffset = range.start
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    protected fun responseByCacheSource(out: OutputStream, range: ClosedRange) {
         val processor = cacheSource!!
-        var readBytes: Int
-        while (true) {
-            readBytes = processor.read(readOffset, buffer, buffer.size)
-            if (readBytes == -1) {
-                break
-            }
-            out.write(buffer, 0, readBytes)
-            readOffset += readBytes.toLong()
-        }
+        processor.read(out, range)
         out.flush()
     }
 
-
-
     ///该方法为直接转发服务端数据(不做任何缓存)
-    protected fun responseByOriginServer(out: OutputStream, range: RequestRange) {
-        range.checkRange()
+    protected fun responseByOriginServer(out: OutputStream, range: ClosedRange) {
         val urlSource = HttpUrlSource(url, env)
         try {
             urlSource.open(range.start, range.end)
@@ -150,15 +130,13 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
     }
 
     //判断是否完全使用缓存
-    protected fun fullUseCache(range: RequestRange): Boolean {
-        if (range.start !in 0..range.end) {
-            throw IllegalStateException()
-        }
-        val processor = cacheSource!!
-        return processor.cache.hasRange(Range.closed(range.start, range.end))
+    protected fun canUseCache(range: ClosedRange): Boolean {
+        val source = cacheSource?.source
+        ///长度未知
+        return !(source == null || source.length() <= 0)
     }
 
-    protected fun newResponseHeaders(range: RequestRange): String {
+    protected fun newResponseHeaders(range: ClosedRange): String {
         if (range.start !in 0..range.end) {
             throw IllegalStateException()
         }

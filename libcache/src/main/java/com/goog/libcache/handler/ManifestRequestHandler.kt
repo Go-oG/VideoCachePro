@@ -1,12 +1,12 @@
 package com.goog.libcache.handler
 
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.components.logger.ProxyLogger
 
 /**
- * 专门用于处理类似DASH、HLS等文本清单的CacheClient
+ * 专门用于处理类似DASH、HLS等文本清单的Handler
  */
 abstract class ManifestRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
 
@@ -19,15 +19,15 @@ abstract class ManifestRequestHandler(url: String, env: ProxyEnv) : RequestHandl
     override fun getClientsCount() = 1
 
     override fun addListener(listener: CacheListener) {
-        LogUtil.w("${this::class.java.simpleName} not support AddListener",TAG)
+        ProxyLogger.w("${this::class.java.simpleName} not support AddListener")
     }
 
     override fun removeListener(listener: CacheListener) {
-        LogUtil.w("${this::class.java.simpleName} not support removeListener",TAG)
+        ProxyLogger.w("${this::class.java.simpleName} not support removeListener")
     }
 
     override fun clearListener() {
-        LogUtil.w("${this::class.java.simpleName} not support clearListener",TAG)
+        ProxyLogger.w("${this::class.java.simpleName} not support clearListener")
     }
 
 }

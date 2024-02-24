@@ -1,6 +1,5 @@
-package com.goog.libcache.components.httpclient
+package com.goog.libcache.model
 
-import com.goog.libcache.model.RequestRange
 import java.io.InputStream
 import java.net.Socket
 

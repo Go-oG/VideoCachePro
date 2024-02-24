@@ -1,8 +1,8 @@
 package com.goog.libdash
 
 import android.net.Uri
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.handler.RequestHandlerFactory
 

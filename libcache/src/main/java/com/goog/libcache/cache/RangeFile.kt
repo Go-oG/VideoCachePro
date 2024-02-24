@@ -1,19 +1,22 @@
 package com.goog.libcache.cache
 
-import com.goog.libcache.utils.ContextUtil
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.RangeSet2
 import com.goog.libcache.utils.NormalUtil
 import com.google.common.collect.Range
 import com.google.common.collect.TreeRangeSet
 
-class RangeFile(val url: String) {
+class RangeFile(val url: String, val env: ProxyEnv) {
 
     private val urlMD5 = NormalUtil.computeMD5(url)
-    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(ContextUtil.getApp())
-    private val range = TreeRangeSet.create<Long>()
+
+    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(env.context)
+
+    private val range = RangeSet2()
 
     init {
         for (item in helper.queryAll(urlMD5)) {
-            range.add(item)
+            range.addClosed(item.lowerEndpoint(),item.upperEndpoint())
         }
     }
 
@@ -42,16 +45,16 @@ class RangeFile(val url: String) {
 
     @Synchronized
     fun addClosed(start: Long, end: Long) {
-        range.add(Range.closed(start, end))
+        range.addClosed(start, end)
     }
 
     @Synchronized
     fun getRanges(): Set<Range<Long>> {
-        return range.asRanges()
+        return range.getRanges()
     }
 
     fun complement(): Set<Range<Long>> {
-        return range.complement().asRanges()
+        return range.complement()
     }
 
     fun contains(offset: Long): Boolean {
@@ -59,7 +62,7 @@ class RangeFile(val url: String) {
     }
 
     fun containsRange(range: Range<Long>): Boolean {
-        return this.range.encloses(range)
+        return this.range.containsRange(range)
     }
 
     fun rangeContaining(offset: Long): Range<Long>? {

@@ -1,14 +1,12 @@
 package com.goog.libcache.components.httpclient
 
-import com.goog.libcache.model.HttpResponse
-import com.goog.libcache.model.HttpResponseBody
+import com.goog.libcache.model.Response
+import com.goog.libcache.model.ResponseBody
 import com.goog.libcache.model.RequestRange
 import com.goog.libcache.utils.HttpUtil
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import java.io.StringBufferInputStream
 import java.util.concurrent.TimeUnit
 
 class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
@@ -31,7 +29,7 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return null
     }
 
-    override fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): HttpResponse {
+    override fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
@@ -45,7 +43,7 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    override fun headRequest(url: String, headers: Map<String, String>?): HttpResponse {
+    override fun headRequest(url: String, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
@@ -57,7 +55,7 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    override fun postRequest(url: String, forms: Map<String, String>?, headers: Map<String, String>?): HttpResponse {
+    override fun postRequest(url: String, forms: Map<String, String>?, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
@@ -75,16 +73,16 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    private fun convert(response: Response): HttpResponse {
+    private fun convert(response: okhttp3.Response): Response {
         val body = response.body
         val mimeType = response.headers["Content-Type"] ?: ""
         val contentLength = (response.headers["Content-Length"] ?: "-1").toLongOrNull() ?: -1
-        val resultBody: HttpResponseBody = if (body != null) {
-            HttpResponseBody(mimeType, contentLength, body.byteStream())
+        val resultBody: ResponseBody = if (body != null) {
+            ResponseBody(mimeType, contentLength, body.byteStream())
         } else {
-            HttpResponseBody(mimeType, contentLength, StringBufferInputStream(""))
+            ResponseBody(mimeType, contentLength, null)
         }
-        return HttpResponse(response.code, response.headers.toMap(), resultBody)
+        return Response(response.code, response.headers.toMap(), resultBody)
     }
 
 }

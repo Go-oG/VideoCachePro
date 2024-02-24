@@ -2,26 +2,30 @@ package com.goog.libcache.components
 
 import android.text.TextUtils
 import com.goog.libcache.model.SourceInfo
-import com.goog.libcache.utils.ContextUtil
 import com.goog.libcache.utils.FileUtil
+import com.goog.libcache.utils.MB
 import com.goog.libcache.utils.NormalUtil
 import java.io.File
 import java.util.concurrent.Executors
 
 ///缓存策略
-class CacheStrategy(cacheRoot: File? = null,
+open class CacheStrategy(
+    val cacheRoot: File,
     val rejectMethod: RejectMethod = RejectMethod.None,
     val maxCacheCount: Int = -1,
     val maxCacheSize: Long = -1,
-    val ignoreSize: Long = -1) {
+    val ignoreSize: Long = -1
+) {
 
     private val TAG = "CacheStrategy"
 
     private val workerThread = Executors.newSingleThreadExecutor()
 
-    val cacheRoot: File = cacheRoot ?: obtainCacheRoot()
-
-    fun allowCache(url: String, source: SourceInfo): Boolean {
+    /**
+     * 判断当前资源是否允许背缓存
+     * @return true 允许背缓存
+     */
+    fun allowCache(source: SourceInfo): Boolean {
         if (source.length > 0 && ignoreSize > 0 && source.length <= ignoreSize) {
             return false
         }
@@ -40,6 +44,47 @@ class CacheStrategy(cacheRoot: File? = null,
         return true
     }
 
+    /***
+     * 返回每次获取资源片段的最大长度
+     * @return 单位 byte
+     */
+    fun getSegmentMaxSize(source: SourceInfo): Long {
+        return 20 * MB
+    }
+
+    /**
+     * 生成缓存文件的名字
+     */
+    fun generateFileName(url: String): String {
+        val extension = getExtension(url)
+        val name = NormalUtil.computeMD5(url)
+        return if (TextUtils.isEmpty(extension)) name else "$name.$extension"
+    }
+
+    /**
+     * 生成最终的缓存文件
+     */
+    fun generateCacheFile(url: String): File {
+        return File(cacheRoot, generateFileName(url))
+    }
+
+    /**
+     * 获取已经缓存完成的文件
+     */
+    fun getCachedCompletedFiles(): List<File> {
+        val resultList = mutableListOf<File>()
+        val files = cacheRoot.listFiles()
+        files?.let {
+            for (item in it) {
+                if (item.isDirectory || item.isHidden) {
+                    continue
+                }
+                resultList.add(item)
+            }
+        }
+        return resultList
+    }
+
     fun touchFile(file: File) {
         workerThread.submit {
             FileUtil.setLastModifiedNow(file)
@@ -48,7 +93,8 @@ class CacheStrategy(cacheRoot: File? = null,
         }
     }
 
-    private fun trim(files: List<File>) {
+
+    protected fun trim(files: List<File>) {
 //        var totalSize = countTotalSize(files)
 //        var totalCount = files.size
 //        for (file in files) {
@@ -67,60 +113,14 @@ class CacheStrategy(cacheRoot: File? = null,
 //        }
     }
 
-    fun generateCacheFile(url: String): File {
-        return File(cacheRoot, generateFileName(url))
-    }
-
-    fun generateFileName(url: String): String {
-        val extension = getExtension(url)
-        val name = NormalUtil.computeMD5(url)
-        return if (TextUtils.isEmpty(extension)) name else "$name.$extension"
-    }
-
-    fun getCachedCompletedFiles(): List<File> {
-        val resultList = mutableListOf<File>()
-        val files = cacheRoot.listFiles()
-        files?.let {
-            for (item in it) {
-                if (item.isDirectory || item.isHidden) {
-                    continue
-                }
-                resultList.add(item)
-            }
-        }
-        return resultList
-    }
-
     private fun getExtension(url: String): String {
         val dotIndex = url.lastIndexOf('.')
 
         val slashIndex = url.lastIndexOf('/')
 
         return if (dotIndex != -1 && dotIndex > slashIndex && dotIndex + 2 + MAX_EXTENSION_LENGTH > url.length) url.substring(
-                dotIndex + 1, url.length) else ""
-    }
-
-    private fun obtainCacheRoot(): File {
-        val context = ContextUtil.getApp()
-        var file = context.externalCacheDir
-        if (file != null && file.exists()) {
-            return file
-        }
-        if (file != null) {
-            try {
-                if (file.mkdirs()) {
-                    return file
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-        file = context.cacheDir
-        if (file == null) {
-            throw NullPointerException("Create cache root Dir Fail")
-        }
-        file.mkdirs()
-        return file
+            dotIndex + 1, url.length
+        ) else ""
     }
 
     private fun countTotalSize(files: List<File>): Long {

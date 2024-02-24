@@ -1,15 +1,15 @@
 package com.goog.libcache.utils
 
+import com.goog.libcache.components.logger.ProxyLogger
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.util.Arrays
 import java.util.Collections
 import java.util.Date
 import java.util.LinkedList
 
 object FileUtil {
-    private const val TAG="FileUtil"
+    private const val TAG = "FileUtil"
 
     fun getLruListFiles(directory: File): List<File> {
         var result: List<File> = LinkedList()
@@ -22,15 +22,20 @@ object FileUtil {
     }
 
     fun setLastModifiedNow(file: File) {
-        if (file.exists()) {
-            val now = System.currentTimeMillis()
-            val modified = file.setLastModified(now)
-            if (!modified) {
-                modify(file)
-                if (file.lastModified() < now) {
-                    LogUtil.w("Last modified date ${Date(file.lastModified())} is not set for file ${file.absolutePath}",TAG)
-                }
-            }
+        if (!file.exists()) {
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val modified = file.setLastModified(now)
+        if (modified) {
+            return
+        }
+        modify(file)
+        if (file.lastModified() < now) {
+            ProxyLogger.w(
+                "Last modified date ${Date(file.lastModified())} is not set for file ${file.absolutePath}"
+            )
         }
     }
 

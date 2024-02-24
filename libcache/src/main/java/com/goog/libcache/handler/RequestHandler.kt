@@ -4,8 +4,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList

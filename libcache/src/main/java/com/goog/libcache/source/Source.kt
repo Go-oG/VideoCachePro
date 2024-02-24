@@ -1,5 +1,6 @@
 package com.goog.libcache.source
 
+import com.goog.libcache.model.SourceInfo
 
 interface Source {
 
@@ -9,12 +10,12 @@ interface Source {
 
     fun close()
 
-    fun getSourceUrl(): String
+    fun getSourceUrl(): String = getInfo().url
 
-    fun length(): Long
+    fun length(): Long = getInfo().length
 
-    fun segmentLength():Long
+    fun mime(): String = getInfo().mime
 
-    fun mime(): String
+    fun getInfo(): SourceInfo
 
 }

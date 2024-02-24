@@ -1,8 +1,8 @@
 package com.goog.libm3u8
 
 import android.util.Base64
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.utils.HttpUtil

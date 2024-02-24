@@ -4,10 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.goog.libcache.utils.ContextUtil
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
-import com.google.common.collect.BoundType
 import com.google.common.collect.Range
 
 class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 1) {
@@ -26,13 +24,7 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
                 "$COLUMN_START INTEGER NOT NULL," +
                 "$COLUMN_END INTEGER NOT NULL" +
                 ");"
-
-        private val db by lazy {
-            ProxyCacheRangeHelper(ContextUtil.getApp()).writableDatabase
-        }
-
     }
-
 
     override fun onCreate(db: SQLiteDatabase?) {
         if (db == null) {
@@ -45,9 +37,8 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
 
     }
 
-
     fun deleteAll(url: String) {
-        db.execSQL("delete from $TABLE where $COLUMN_URL==\"$url\"")
+        writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL==\"$url\"")
     }
 
     fun insertAll(url: String, ranges: Set<Range<Long>>) {
@@ -58,7 +49,7 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
                 values.put(COLUMN_URL, url)
                 values.put(COLUMN_START, item.lowerClose())
                 values.put(COLUMN_END, item.upperClose())
-                db.insert(TABLE, null, values)
+                writableDatabase.insert(TABLE,null,values)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -68,7 +59,8 @@ class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 
     fun queryAll(url: String): List<Range<Long>> {
         val list = mutableListOf<Range<Long>>()
         val sql = "select * from $TABLE where $COLUMN_URL==\"$url\""
-        val cursor = db.rawQuery(sql, null)
+        val cursor = readableDatabase.rawQuery(sql, null)
+
         while (cursor.moveToNext()) {
             val start = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_START))
             val end = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_END))

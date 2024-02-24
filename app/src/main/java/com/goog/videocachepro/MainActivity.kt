@@ -8,7 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.goog.libcache.ProxyCacheServer
-import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.components.logger.ProxyLogger
 
 class MainActivity : AppCompatActivity() {
 
@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
         initPlayer()
         initProxy()
     }
+
     private lateinit var player: Player
 
     private fun initPlayer() {
@@ -38,7 +39,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun initProxy() {
         proxyCacheServer = ProxyCacheServer.Builder()
-            .build()
+            .build(applicationContext)
     }
 
     private fun stopPlay() {
@@ -46,13 +47,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun play(url: String) {
-        val proxyUrl=proxyCacheServer.getProxyUrl(url)
-        LogUtil.i("ProxyUrl:$proxyUrl","MainActivity")
-        val source=MediaItem.Builder()
+        val proxyUrl = proxyCacheServer.getProxyUrl(url)
+        ProxyLogger.i("ProxyUrl:$proxyUrl")
+        val source = MediaItem.Builder()
             .setUri(proxyUrl)
             .build()
         player.setMediaItem(source)
         player.prepare()
-        player.playWhenReady=true
+        player.playWhenReady = true
     }
 }

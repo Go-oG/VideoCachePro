@@ -1,7 +1,7 @@
 package com.goog.libcache.utils
 
 import android.net.Uri
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.model.RequestRange
 import rawhttp.core.RawHttp
 import rawhttp.core.RawHttpHeaders
@@ -17,16 +17,6 @@ object HttpUtil {
     private const val TAG = "HttpUtil"
     private const val HOST = "127.0.0.1"
     private const val CONTENT_TYPE = "Content-Type"
-
-    const val HTTP_TEMP_REDIRECT = 307
-    const val HTTP_PERM_REDIRECT = 308
-    const val HTTP_MULT_CHOICE = 300
-    const val HTTP_MOVED_PERM = 301
-    const val HTTP_MOVED_TEMP = 302
-    const val HTTP_SEE_OTHER = 303
-    const val HTTP_OK = 200
-    const val HTTP_PARTIAL = 206
-
     private val RANGE_HEADER_PATTERN = Pattern.compile("bytes=(\\d+)-(\\d*)")
 
     private val rawHttp = RawHttp()
@@ -99,18 +89,6 @@ object HttpUtil {
         return res
     }
 
-    fun build200Response(content: String, mime: String): ByteArray {
-        val length = content.toByteArray().size
-        val header = RawHttpHeaders.newBuilder()
-            .with("Content-Type", mime)
-            .with("Content-Length", "$length")
-            .build()
-        var res = header.toString()
-        res = "HTTP/1.1 200 OK\r\n$res"
-        res += content
-        return res.toByteArray()
-    }
-
     fun obtainProxyUrl(url: String, port: Int): String {
         if (!url.startsWith("http")) {
             return url
@@ -136,7 +114,6 @@ object HttpUtil {
         if (!url.startsWith("http")) {
             url = "http://127.0.0.1:8080$url"
         }
-        LogUtil.i("parseProxyUrl() :$url", TAG)
         val uri = Uri.parse(url)
         val scheme = uri.getQueryParameter("oscheme") ?: "http"
         val domain = URLDecoder.decode(uri.getQueryParameter("odomain"), "utf-8")
@@ -231,7 +208,5 @@ object HttpUtil {
         }
         return builder.toString()
     }
-
-
 
 }

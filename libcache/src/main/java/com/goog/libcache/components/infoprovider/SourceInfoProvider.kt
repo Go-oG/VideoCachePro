@@ -1,6 +1,6 @@
 package com.goog.libcache.components.infoprovider
 
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.SourceInfo
 
 interface SourceInfoProvider {

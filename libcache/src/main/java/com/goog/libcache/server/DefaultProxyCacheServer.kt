@@ -2,10 +2,10 @@ package com.goog.libcache.server
 
 import android.net.Uri
 import com.goog.libcache.PackagePrivate
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
-import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.components.logger.ProxyLogger
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
@@ -106,7 +106,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         try {
             env.cacheStrategy.touchFile(cacheFile)
         } catch (e: IOException) {
-            LogUtil.e("Error touching file $cacheFile", e,TAG)
+            ProxyLogger.e("Error touching file $cacheFile", e)
         }
     }
 
@@ -133,7 +133,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
     private fun processSocket(socket: Socket) {
         try {
             val localRequest = HttpUtil.parseProxyRequest(socket)
-            LogUtil.d("Request to cache proxy:$localRequest",TAG)
+            ProxyLogger.d("Request to cache proxy:$localRequest")
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {
@@ -157,7 +157,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
             )
         } finally {
             releaseSocket(socket)
-            LogUtil.d("Opened connections: ${getClientsCount()}",TAG)
+            ProxyLogger.d("Opened connections: ${getClientsCount()}")
         }
     }
 
@@ -173,7 +173,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
                 socket.shutdownInput()
             }
         } catch (e: SocketException) {
-            LogUtil.d("Releasing input stream… Socket is closed by client.",TAG)
+            ProxyLogger.d("Releasing input stream… Socket is closed by client.")
         } catch (e: IOException) {
             env.notifyError(
                 ProxyError(

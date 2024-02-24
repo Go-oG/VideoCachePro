@@ -1,10 +1,9 @@
 package com.goog.libcache.ping
 
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.source.HttpUrlSource
-import com.goog.libcache.utils.CheckUtil.checkArgument
-import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.components.logger.ProxyLogger
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -30,8 +29,8 @@ class Pinger(host: String?, port: Int,val config: ProxyEnv) {
     }
 
     fun ping(maxAttempts: Int, startTimeout: Int): Boolean {
-        checkArgument(maxAttempts >= 1)
-        checkArgument(startTimeout > 0)
+        require(maxAttempts>=1)
+        require(startTimeout>0)
         var timeout = startTimeout
         var attempts = 0
         while (attempts < maxAttempts) {
@@ -42,17 +41,17 @@ class Pinger(host: String?, port: Int,val config: ProxyEnv) {
                     return true
                 }
             } catch (e: TimeoutException) {
-                LogUtil.w("Error pinging server (attempt: $attempts, timeout: $timeout). ",TAG)
+                ProxyLogger.w("Error pinging server (attempt: $attempts, timeout: $timeout). ")
             } catch (e: InterruptedException) {
-                LogUtil.e("Error pinging server due to unexpected error", e,TAG)
+                ProxyLogger.e("Error pinging server due to unexpected error", e)
             } catch (e: ExecutionException) {
-                LogUtil.e("Error pinging server due to unexpected error", e,TAG)
+                ProxyLogger.e("Error pinging server due to unexpected error", e)
             }
             attempts++
             timeout *= 2
         }
         val error = String.format("Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s", attempts, timeout / 2, defaultProxies)
-        LogUtil.e(error, CacheException(error),TAG)
+        ProxyLogger.e(error, CacheException(error))
         return false
     }
 
@@ -84,10 +83,10 @@ class Pinger(host: String?, port: Int,val config: ProxyEnv) {
             val response = ByteArray(expectedResponse.size)
             source.read(response)
             val pingOk = expectedResponse.contentEquals(response)
-            LogUtil.i("Ping response: `" + String(response) + "`, pinged? " + pingOk,TAG)
+            ProxyLogger.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
             pingOk
         } catch (e: CacheException) {
-            LogUtil.e("Error reading ping response", e,TAG)
+            ProxyLogger.e("Error reading ping response", e)
             false
         } finally {
             source.close()

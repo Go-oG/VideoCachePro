@@ -1,21 +1,20 @@
 package com.goog.libcache
 
-import com.goog.libcache.handler.DefaultRequestHandlerFactory
+import android.content.Context
+import com.goog.libcache.handler.HttpRequestHandlerFactory
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.CacheStrategy
-import com.goog.libcache.components.ProxyEnv
 import com.goog.libcache.components.TaskPool
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.components.httpclient.DefaultHttpClient
 import com.goog.libcache.components.httpclient.HttpClient
 import com.goog.libcache.components.infoprovider.DefaultSourceInfoProvider
 import com.goog.libcache.components.infoprovider.SourceInfoProvider
+import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
 import com.goog.libcache.server.DefaultProxyCacheServer
-import com.goog.libcache.utils.ContextUtil
 import java.io.File
-
 
 interface ProxyCacheServer {
 
@@ -60,26 +59,31 @@ interface ProxyCacheServer {
         var maxReadErrorCount: Int? = null
         var socketMaxConnectCount: Int? = null
         var errorListener: ErrorListener? = null
+        var enableLog: Boolean = true
 
         private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
 
         @OptIn(PackagePrivate::class)
-        fun build(): ProxyCacheServer {
-            val cacheStrategy = cacheStrategy ?: CacheStrategy()
-            val pool = taskPool ?: TaskPool()
-            val client = httpClient ?: DefaultHttpClient()
-            val infoProvider = sourceInfoProvider ?: DefaultSourceInfoProvider(ContextUtil.getApp())
+        fun build(context: Context): ProxyCacheServer {
+            val ctx = context.applicationContext
             val factoryList = if (handlerFactoryList.isEmpty()) {
-                listOf(DefaultRequestHandlerFactory())
+                listOf(HttpRequestHandlerFactory())
             } else {
                 handlerFactoryList.toList()
             }
+            ProxyLogger.enable = enableLog
 
             val config = ProxyEnv(
-                    maxReadErrorCount ?: 2,
-                    socketMaxConnectCount ?: 8,
-                    cacheStrategy, pool,
-                    client, infoProvider, factoryList, errorListener)
+                ctx,
+                maxReadErrorCount ?: 2,
+                socketMaxConnectCount ?: 8,
+                cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
+                taskPool ?: TaskPool(),
+                httpClient ?: DefaultHttpClient(),
+                sourceInfoProvider ?: DefaultSourceInfoProvider(ctx),
+                factoryList,
+                errorListener
+            )
 
             return DefaultProxyCacheServer(config)
         }
@@ -91,8 +95,7 @@ interface ProxyCacheServer {
             return this
         }
 
-        private fun obtainCacheRoot(): File {
-            val context = ContextUtil.getApp()
+        private fun obtainCacheRoot(context: Context): File {
             var file = context.externalCacheDir
             if (file != null && file.exists()) {
                 return file

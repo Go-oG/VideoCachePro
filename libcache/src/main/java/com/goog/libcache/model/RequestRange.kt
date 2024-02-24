@@ -2,9 +2,7 @@ package com.goog.libcache.model
 
 import java.lang.IllegalStateException
 
-///应该都为闭区间
 class RequestRange(val start: Long, val end: Long) {
-
     init {
         check(start >= 0)
     }
@@ -30,6 +28,5 @@ class RequestRange(val start: Long, val end: Long) {
             "$start -> +∞"
         }
     }
-
 
 }

@@ -2,11 +2,11 @@ package com.goog.libcache.server
 
 import com.goog.libcache.PackagePrivate
 import com.goog.libcache.ProxyCacheServer
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.utils.LogUtil
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.logger.ProxyLogger
 import java.io.File
 import java.lang.Exception
 import java.util.concurrent.ConcurrentHashMap
@@ -50,7 +50,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
                     getClients(url)?.addListener(cacheListener)
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error registering cache listener", e,TAG)
+                ProxyLogger.e("Error registering cache listener", e)
             }
         }
     }
@@ -76,7 +76,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
                     }
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error removeCacheListener", e,TAG)
+                ProxyLogger.e("Error removeCacheListener", e)
             }
         }
     }
@@ -88,7 +88,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
                     item.clearListener()
                 }
             } catch (e: Exception) {
-                LogUtil.e("Error clearCacheListener", e,TAG)
+                ProxyLogger.e("Error clearCacheListener", e)
             }
         }
     }
@@ -112,7 +112,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     }
 
     override fun shutdown() {
-        LogUtil.i("Shutdown proxy server start",TAG)
+        ProxyLogger.i("Shutdown proxy server start")
         shutdownClients()
         env.sourceInfoProvider.release()
     }

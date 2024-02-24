@@ -1,7 +1,7 @@
 package com.goog.libdash
 
-import com.goog.libcache.components.ProxyEnv
-import com.goog.libcache.components.httpclient.LocalRequest
+import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.utils.HttpUtil
 

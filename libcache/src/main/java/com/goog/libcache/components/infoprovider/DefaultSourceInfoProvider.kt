@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.SourceInfo
 import kotlin.jvm.internal.Intrinsics
 
@@ -53,7 +53,7 @@ class DefaultSourceInfoProvider(context: Context) :
     }
 
     override fun deleteInfo(url: String) {
-        writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL=$url ")
+        writableDatabase.delete(TABLE,"$COLUMN_URL=?", arrayOf(url))
     }
 
     override fun release() {

@@ -1,7 +1,8 @@
 package com.goog.libcache.cache
 
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
+import com.goog.libcache.model.RangeSet2
 import com.goog.libcache.utils.NormalUtil
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
@@ -19,18 +20,20 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
     }
 
     private var file: File
+
     private var dataFile: RandomAccessFile
+
     private val rangeInfo: RangeFile
 
     init {
-        val name = env.fileNameGenerator.generate(url)
-        val tmpName = ".${NormalUtil.computeMD5(name)}$POSTFIX"
-        rangeInfo = RangeFile(url)
-        file = File(env.cacheRoot, name)
+        file = env.cacheStrategy.generateCacheFile(url)
+        rangeInfo = RangeFile(url, env)
+
         dataFile = if (file.exists() && file.length() > 0) {
             RandomAccessFile(file, "r")
         } else {
-            file = File(env.cacheRoot, tmpName)
+            val tmpName = "${NormalUtil.computeMD5(file.name)}$POSTFIX"
+            file = File(file.parentFile, tmpName)
             if (!file.exists()) {
                 file.createNewFile()
             }
@@ -43,20 +46,17 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         val range = rangeInfo.rangeContaining(readOffset)
         if (range == null) {
             val format =
-                "Error reading %d bytes from file[%d bytes] to buffer[%d bytes]"
+                "Error reading %d bytes from file[%d bytes] to buffer[%d bytes] ${rangeInfo.getRanges()}"
             throw CacheException(String.format(format, length, readOffset, buffer.size))
         }
-        var end = range.upperEndpoint()
-        if (range.upperBoundType() == BoundType.CLOSED) {
-            end += 1
-        }
+        val end = range.upperClose()
         try {
-            return if (end < readOffset + length) {
+            return if (end < readOffset + length-1) {
                 dataFile.seek(readOffset)
                 dataFile.read(buffer, 0, (end - readOffset).toInt())
             } else {
                 dataFile.seek(readOffset)
-                dataFile.read(buffer, 0, length)
+                return dataFile.read(buffer, 0, length)
             }
         } catch (e: Exception) {
             val format =
@@ -65,6 +65,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         }
     }
 
+    @Synchronized
     override fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int) {
         try {
             if (isCompleted()) {
@@ -73,10 +74,9 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
             dataFile.seek(writeOffset)
             dataFile.write(buffer, offset, length)
             rangeInfo.addClosedOpen(writeOffset, writeOffset + length.toLong())
-
         } catch (e: IOException) {
-            val format = "Error writing %d bytes to %s from buffer with size %d"
-            throw CacheException(String.format(format, length, dataFile, buffer.size), e)
+            e.printStackTrace()
+            throw CacheException(e)
         }
     }
 
@@ -91,7 +91,6 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
     //调整优化数据区间
     override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
 
-
         val rangeList = rangeInfo.getRanges()
 
         val s = range.lowerClose()
@@ -99,7 +98,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         if (rangeList.isEmpty()) {
             return listOf(Range.closed(s, e))
         }
-        val tmpRange = TreeRangeSet.create<Long>()
+        val tmpRange = RangeSet2()
         tmpRange.add(Range.closed(s, e))
 
         for (item in rangeList) {
@@ -107,7 +106,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
             val ee = item.upperClose()
             tmpRange.remove(Range.closed(ss, ee))
         }
-        return tmpRange.asDescendingSetOfRanges().toList()
+        return tmpRange.getRanges().toList()
     }
 
     override fun getCachedRanges(): Set<Range<Long>> {
@@ -136,8 +135,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         }
         close()
         rangeInfo.flush()
-        val name = env.fileNameGenerator.generate(url)
-        val completedFile = File(file.parentFile, name)
+        val completedFile = env.cacheStrategy.generateCacheFile(url)
         val renamed = file.renameTo(completedFile)
         if (!renamed) {
             throw CacheException("Error renaming file $file to $completedFile for completion!")
@@ -145,7 +143,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         file = completedFile
         try {
             dataFile = RandomAccessFile(file, "r")
-            env.diskUsage.touch(env.cacheRoot,file)
+            env.cacheStrategy.touchFile(file)
         } catch (e: IOException) {
             throw CacheException("Error opening $file as disc cache", e)
         }

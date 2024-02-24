@@ -1,6 +1,6 @@
 package com.goog.libcache.handler.http
 
-import com.goog.libcache.components.ProxyEnv
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.cache.Cache
 import com.goog.libcache.source.Source
 import com.goog.libcache.listeners.CacheListener

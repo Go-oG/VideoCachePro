@@ -1,10 +1,5 @@
 package com.goog.libcache.utils
 
-import android.text.TextUtils
-import android.webkit.MimeTypeMap
-import com.goog.libcache.utils.CheckUtil.checkArgument
-import java.io.Closeable
-import java.io.IOException
 import java.io.UnsupportedEncodingException
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -12,20 +7,9 @@ import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
 
 object NormalUtil {
-   private const val TAG = "NormalUtil"
+    private const val TAG = "NormalUtil"
     const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
-    fun getSupportMime(url: String): String {
-        val mimes = MimeTypeMap.getSingleton()
-        val extension = MimeTypeMap.getFileExtensionFromUrl(url)
-        return if (TextUtils.isEmpty(extension)) "" else mimes.getMimeTypeFromExtension(extension) ?: ""
-    }
-
-    fun assertBuffer(buffer: ByteArray?, offset: Long, length: Int) {
-        checkNotNull(buffer) { "Buffer must be not null!" }
-        checkArgument(offset >= 0, "Data offset must be positive!")
-        checkArgument(length >= 0 && length <= buffer.size, "Length must be in range [0..buffer.length]")
-    }
 
     fun encode(url: String): String {
         return try {
@@ -40,16 +24,6 @@ object NormalUtil {
             URLDecoder.decode(url, "utf-8")
         } catch (e: UnsupportedEncodingException) {
             throw RuntimeException("Error decoding url", e)
-        }
-    }
-
-    fun close(closeable: Closeable?) {
-        if (closeable != null) {
-            try {
-                closeable.close()
-            } catch (e: IOException) {
-                LogUtil.e("Error closing resource", e, TAG)
-            }
         }
     }
 

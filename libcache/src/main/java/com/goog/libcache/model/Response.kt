@@ -2,7 +2,7 @@ package com.goog.libcache.model
 
 import java.io.BufferedReader
 
-class HttpResponse(val code: Int, val headers: Map<String, String>, val body: HttpResponseBody) {
+class Response(val code: Int, val headers: Map<String, String>, val body: ResponseBody) {
 
     val isSuccessful: Boolean
         get() = code in 200..299
@@ -25,11 +25,12 @@ class HttpResponse(val code: Int, val headers: Map<String, String>, val body: Ht
 
     val mime: String
         get() {
-            return (headers["Content-Type"] ?: headers["content-type"])?:"application/octet-stream"
+            return (headers["Content-Type"] ?: headers["content-type"])
+                ?: "application/octet-stream"
         }
 
     fun string(): String {
-        val ins = body.inputStream
+        val ins = body.inputStream ?: return ""
         val reader = BufferedReader(ins.bufferedReader(Charsets.UTF_8))
         val content = StringBuilder()
         try {
@@ -41,11 +42,11 @@ class HttpResponse(val code: Int, val headers: Map<String, String>, val body: Ht
         } finally {
             try {
                 reader.close()
-            }catch (_:Exception){
+            } catch (_: Exception) {
             }
             try {
                 ins.close()
-            }catch (_:Exception){
+            } catch (_: Exception) {
             }
         }
         return content.toString()
