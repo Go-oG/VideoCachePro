@@ -1,11 +1,14 @@
 package com.goog.libcache.server
 
 import android.net.Uri
-import com.goog.libcache.PackagePrivate
 import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.EmptyOutputStream
+import com.goog.libcache.components.FileProvider
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.model.RequestRange
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
@@ -16,7 +19,6 @@ import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
-@PackagePrivate
 class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
     companion object {
         private const val PROXY_HOST = "127.0.0.1"
@@ -27,13 +29,13 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 
     private var serverSocket: ServerSocket
 
-    private val serverRunning = AtomicBoolean(false)
+    private val livingFlag = AtomicBoolean(false)
 
     private var port = 0
 
     private var waitConnectionThread: Thread
 
-  //  private var pinger: Pinger
+    //  private var pinger: Pinger
 
     init {
         try {
@@ -41,15 +43,15 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
             val inetAddress = InetAddress.getByName(PROXY_HOST)
             serverSocket = ServerSocket(0, env.socketMaxConnectCount, inetAddress)
             port = serverSocket.localPort
-            env.port=port
+            env.port = port
 
             IgnoreHostProxySelector.install(PROXY_HOST, port)
             val startSignal = CountDownLatch(1)
             waitConnectionThread = Thread(ListenerRequestsRunnable(startSignal))
             waitConnectionThread.start()
             startSignal.await()
-          //  pinger = Pinger(PROXY_HOST, port, config)
-         //   LogUtil.i("Proxy cache server started. Is it alive? ${isAlive()}")
+            //  pinger = Pinger(PROXY_HOST, port, config)
+            //   LogUtil.i("Proxy cache server started. Is it alive? ${isAlive()}")
         } catch (e: IOException) {
             env.shutdown()
             throw IllegalStateException("Error starting local proxy server", e)
@@ -63,27 +65,46 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         if (allowCachedFileUri && isCached(url)) {
             val cacheFile = getCacheFile(url)
             touchFileSafely(cacheFile)
-            ///TODO 这里需要处理一下兼容性问题(FileProvider)
-            return Uri.fromFile(cacheFile).toString()
+            val uri = FileProvider.fileToUri2(env.context, cacheFile)
+            if (uri != null) {
+                return uri.toString()
+            }
         }
-       // if (isAlive()) {
+        if (isAlive()) {
             return HttpUtil.obtainProxyUrl(url, port)
-//        }
-//        LogUtil.w("Server not alive，return origin url")
-//        return url
+        }
+        ProxyLogger.w("Server not alive，return origin url")
+        return url
     }
 
     override fun parseProxyUrl(proxyUrl: String): String {
         return HttpUtil.parseProxyUrl(proxyUrl)
     }
 
+    override fun preCacheSource(url: String, preCacheSize: Long?) {
+        var cacheSize = preCacheSize
+        if (cacheSize == null || cacheSize <= 0) {
+            cacheSize = env.preCacheSize
+        }
+
+        try {
+            val range = RequestRange(0, cacheSize)
+            val localRequest = LocalRequest(EmptyOutputStream(), url, "GET", range, "", mapOf())
+            dispatchRequest(env, localRequest)
+        } catch (e: SocketException) {
+            env.notifyError(ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client", error = e))
+        } catch (e: Exception) {
+            env.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
+        }
+
+    }
+
     override fun isAlive(): Boolean {
-        return  true
-       // return pinger.ping(2, 50)
+        return livingFlag.get()
     }
 
     override fun shutdown() {
-        serverRunning.set(false)
+        livingFlag.set(false)
         super.shutdown()
         waitConnectionThread.interrupt()
         try {
@@ -91,7 +112,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
                 serverSocket.close()
             }
         } catch (e: IOException) {
-            serverRunning.set(false)
+            livingFlag.set(false)
             env.notifyError(
                 ProxyError(
                     ProxyError.ERROR_SHUTDOWN,
@@ -111,15 +132,15 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
     }
 
     private fun waitForRequest() {
-        serverRunning.set(true)
+        livingFlag.set(true)
         try {
             while (!Thread.currentThread().isInterrupted) {
                 val socket = serverSocket.accept()
                 env.taskPool.submitTask(SocketProcessorRunnable(socket))
             }
-            serverRunning.set(false)
+            livingFlag.set(false)
         } catch (e: IOException) {
-            serverRunning.set(false)
+            livingFlag.set(false)
             env.notifyError(
                 ProxyError(
                     ProxyError.ERROR_WAIT_REQUEST,
@@ -138,7 +159,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 //                pinger.responseToPing(socket)
 //            } else {
             dispatchRequest(env, localRequest)
-          //  }
+            //  }
         } catch (e: SocketException) {
             env.notifyError(
                 ProxyError(

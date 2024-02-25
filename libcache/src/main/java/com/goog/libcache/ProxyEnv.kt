@@ -15,6 +15,7 @@ class ProxyEnv(
     val context: Context,
     val maxReadErrorCount: Int,
     val socketMaxConnectCount: Int,
+    val preCacheSize: Long,
     val cacheStrategy: CacheStrategy,
     val taskPool: TaskPool,
     val httpClient: HttpClient,

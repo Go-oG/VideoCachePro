@@ -15,6 +15,7 @@ class ProxyError(val code: Int,
         const val ERROR_CLOSE_SOCKET = 3
         const val ERROR_WAIT_REQUEST = 4
         const val ERROR_PROCESS=5
+        const val ERROR_PRE_LOAD=6
     }
 
 }

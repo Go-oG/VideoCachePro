@@ -1,17 +1,20 @@
 package com.goog.libcache.model
 
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.Socket
 
 class LocalRequest(
-    val socket: Socket,
+    val socketOutputStream: OutputStream,
     val url: String,
     val method: String,
     val range: RequestRange,
     val contentType: String,
-    val headers: Map<String, String>) {
+    val headers: Map<String, String>
+) {
 
-    val partial: Boolean get() {
+    val partial: Boolean
+        get() {
             if (range.start > 0) {
                 return true
             }
@@ -23,7 +26,7 @@ class LocalRequest(
     }
 
     fun response(inputStream: InputStream, flush: Boolean) {
-        val out = socket.getOutputStream()
+        val out = socketOutputStream
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var readBytes: Int
         while (true) {
@@ -39,7 +42,7 @@ class LocalRequest(
     }
 
     fun response(data: ByteArray, flush: Boolean) {
-        val out = socket.getOutputStream()
+        val out = socketOutputStream
         out.write(data)
         if (flush) {
             out.flush()

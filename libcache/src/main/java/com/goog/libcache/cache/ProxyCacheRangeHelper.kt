@@ -4,11 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.goog.libcache.components.BaseSQLHelper
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
 
-class ProxyCacheRangeHelper(c: Context) : SQLiteOpenHelper(c, "APCRange", null, 1) {
+class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
 
     companion object {
         private const val TABLE = "RangeInfo"

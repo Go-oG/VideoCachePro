@@ -144,7 +144,7 @@ object HttpUtil {
         val contentType = (headers[CONTENT_TYPE] ?: headers["content-type"]) ?: ""
         val rangeHeader = (headers["Range"] ?: headers["range"]) ?: ""
         val range = parseRange(rangeHeader)
-        return LocalRequest(socket, url, method, range, contentType, headers)
+        return LocalRequest(socket.getOutputStream(), url, method, range, contentType, headers)
     }
 
     private fun parseRange(s: String): RequestRange {

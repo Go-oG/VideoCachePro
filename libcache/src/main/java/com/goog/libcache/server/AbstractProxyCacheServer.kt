@@ -1,7 +1,5 @@
 package com.goog.libcache.server
 
-import com.goog.libcache.PackagePrivate
-import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.handler.RequestHandler
@@ -11,7 +9,6 @@ import java.io.File
 import java.lang.Exception
 import java.util.concurrent.ConcurrentHashMap
 
-@PackagePrivate
 abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     protected val TAG=this::class.java.simpleName
 

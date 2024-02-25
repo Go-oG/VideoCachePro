@@ -6,12 +6,11 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.goog.libcache.ProxyEnv
+import com.goog.libcache.components.BaseSQLHelper
 import com.goog.libcache.model.SourceInfo
 import kotlin.jvm.internal.Intrinsics
 
-class DefaultSourceInfoProvider(context: Context) :
-    SQLiteOpenHelper(context, "VideoCachePro.db", null, 1),
-    SourceInfoProvider {
+class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), SourceInfoProvider {
 
     override fun onCreate(db: SQLiteDatabase) {
         Intrinsics.checkNotNull(db)
@@ -25,9 +24,11 @@ class DefaultSourceInfoProvider(context: Context) :
     override fun getInfo(url: String, env: ProxyEnv): SourceInfo {
         var cursor: Cursor? = null
         var info: SourceInfo? = try {
-            cursor = readableDatabase.query(TABLE,
-                    ALL_COLUMNS, "$COLUMN_URL=?",
-                    arrayOf(url), null, null, null)
+            cursor = readableDatabase.query(
+                TABLE,
+                ALL_COLUMNS, "$COLUMN_URL=?",
+                arrayOf(url), null, null, null
+            )
             if (cursor == null || !cursor.moveToFirst()) null else convert(cursor)
         } finally {
             cursor?.close()
@@ -38,8 +39,8 @@ class DefaultSourceInfoProvider(context: Context) :
 
         val header = env.httpClient.obtainHeaders(url)
         val response = env.httpClient.headRequest(url, header)
-        info= SourceInfo(url, response.body.contentLength, response.body.contentType)
-        putInfo(url,info)
+        info = SourceInfo(url, response.body.contentLength, response.body.contentType)
+        putInfo(url, info)
         return info
     }
 
@@ -53,7 +54,7 @@ class DefaultSourceInfoProvider(context: Context) :
     }
 
     override fun deleteInfo(url: String) {
-        writableDatabase.delete(TABLE,"$COLUMN_URL=?", arrayOf(url))
+        writableDatabase.delete(TABLE, "$COLUMN_URL=?", arrayOf(url))
     }
 
     override fun release() {
@@ -62,9 +63,10 @@ class DefaultSourceInfoProvider(context: Context) :
 
     private fun convert(cursor: Cursor): SourceInfo {
         return SourceInfo(
-                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_URL)),
-                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LENGTH)),
-                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME)))
+            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_URL)),
+            cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LENGTH)),
+            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME))
+        )
     }
 
     companion object {

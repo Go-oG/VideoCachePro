@@ -1,6 +1,7 @@
-package com.goog.libcache
+package com.goog.libcache.server
 
 import android.content.Context
+import com.goog.libcache.ProxyEnv
 import com.goog.libcache.handler.HttpRequestHandlerFactory
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.CacheStrategy
@@ -13,7 +14,7 @@ import com.goog.libcache.components.infoprovider.SourceInfoProvider
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
-import com.goog.libcache.server.DefaultProxyCacheServer
+import com.goog.libcache.utils.MB
 import java.io.File
 
 interface ProxyCacheServer {
@@ -42,6 +43,8 @@ interface ProxyCacheServer {
 
     fun parseProxyUrl(proxyUrl: String): String
 
+    fun preCacheSource(url: String, preCacheSize: Long?)
+
     fun isCached(url: String): Boolean {
         val file = getCacheFile(url)
         return file != null && file.exists()
@@ -58,12 +61,12 @@ interface ProxyCacheServer {
         var sourceInfoProvider: SourceInfoProvider? = null
         var maxReadErrorCount: Int? = null
         var socketMaxConnectCount: Int? = null
+        var preCacheSize: Long? = null
         var errorListener: ErrorListener? = null
         var enableLog: Boolean = true
 
         private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
 
-        @OptIn(PackagePrivate::class)
         fun build(context: Context): ProxyCacheServer {
             val ctx = context.applicationContext
             val factoryList = if (handlerFactoryList.isEmpty()) {
@@ -77,6 +80,7 @@ interface ProxyCacheServer {
                 ctx,
                 maxReadErrorCount ?: 2,
                 socketMaxConnectCount ?: 8,
+                preCacheSize ?: (5 * MB),
                 cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
                 taskPool ?: TaskPool(),
                 httpClient ?: DefaultHttpClient(),

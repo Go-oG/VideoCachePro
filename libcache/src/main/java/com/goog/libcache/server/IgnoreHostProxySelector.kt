@@ -1,13 +1,12 @@
 package com.goog.libcache.server
 
-import com.goog.libcache.PackagePrivate
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
 
-@PackagePrivate
+
  class IgnoreHostProxySelector(defaultProxySelector: ProxySelector?, hostToIgnore: String?, portToIgnore: Int) :
      ProxySelector() {
      private val defaultProxySelector: ProxySelector
