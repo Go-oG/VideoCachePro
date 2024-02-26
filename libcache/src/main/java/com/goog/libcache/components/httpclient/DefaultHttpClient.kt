@@ -1,8 +1,8 @@
 package com.goog.libcache.components.httpclient
 
+import com.goog.libcache.model.Range
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.ResponseBody
-import com.goog.libcache.model.RequestRange
 import com.goog.libcache.utils.HttpUtil
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -29,14 +29,14 @@ class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return null
     }
 
-    override fun getRequest(url: String, range: RequestRange?, headers: Map<String, String>?): Response {
+    override fun getRequest(url: String, range: Range?, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
             .url(url)
         headers?.forEach {
             builder.addHeader(it.key, it.value)
         }
         if (range != null) {
-            builder.addHeader("Range", HttpUtil.buildRangeHeader(range.start, range.end))
+            builder.addHeader("Range", HttpUtil.buildRangeHeader(range.lower, range.upper))
         }
         val call = client.newCall(builder.get().build())
         val response = call.execute()

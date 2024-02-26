@@ -3,11 +3,8 @@ package com.goog.libcache.cache
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import com.goog.libcache.components.BaseSQLHelper
-import com.goog.libcache.utils.lowerClose
-import com.goog.libcache.utils.upperClose
-import com.google.common.collect.Range
+import com.goog.libcache.model.Range
 
 class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
 
@@ -42,7 +39,7 @@ class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
         writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL==\"$url\"")
     }
 
-    fun insertAll(url: String, ranges: Set<Range<Long>>) {
+    fun insertAll(url: String, ranges: Set<Range>) {
         val values = ContentValues()
         for (item in ranges) {
             try {
@@ -57,8 +54,8 @@ class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
         }
     }
 
-    fun queryAll(url: String): List<Range<Long>> {
-        val list = mutableListOf<Range<Long>>()
+    fun queryAll(url: String): List<Range> {
+        val list = mutableListOf<Range>()
         val sql = "select * from $TABLE where $COLUMN_URL==\"$url\""
         val cursor = readableDatabase.rawQuery(sql, null)
 

@@ -1,8 +1,8 @@
 package com.goog.libcache.source
 
 import com.goog.libcache.ProxyEnv
+import com.goog.libcache.model.Range
 import com.goog.libcache.model.Response
-import com.goog.libcache.model.RequestRange
 import com.goog.libcache.model.SourceInfo
 import java.lang.IllegalArgumentException
 
@@ -27,7 +27,7 @@ open class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
         }
 
         val header = env.httpClient.obtainHeaders(url)
-        response = env.httpClient.getRequest(url, RequestRange(start, end), header)
+        response = env.httpClient.getRequest(url, Range.closed(start, end), header)
 
     }
 

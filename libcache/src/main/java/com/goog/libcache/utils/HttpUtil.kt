@@ -2,7 +2,7 @@ package com.goog.libcache.utils
 
 import android.net.Uri
 import com.goog.libcache.model.LocalRequest
-import com.goog.libcache.model.RequestRange
+import com.goog.libcache.model.Range
 import rawhttp.core.RawHttp
 import rawhttp.core.RawHttpHeaders
 import java.lang.IllegalArgumentException
@@ -147,7 +147,7 @@ object HttpUtil {
         return LocalRequest(socket.getOutputStream(), url, method, range, contentType, headers)
     }
 
-    private fun parseRange(s: String): RequestRange {
+    private fun parseRange(s: String): Range {
         val matcher = RANGE_HEADER_PATTERN.matcher(s)
         if (matcher.find()) {
             val startValue = matcher.group(1)!!
@@ -162,10 +162,10 @@ object HttpUtil {
                     -1L
                 }
             }
-            return RequestRange(start, end)
+            return Range.closed(start, end)
         }
 
-        return RequestRange(0, -1)
+        return Range.closed(0, -1)
     }
 
     private val random = Random.Default

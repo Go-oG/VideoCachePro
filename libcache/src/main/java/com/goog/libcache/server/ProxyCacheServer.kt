@@ -6,7 +6,6 @@ import com.goog.libcache.handler.HttpRequestHandlerFactory
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.CacheStrategy
 import com.goog.libcache.components.TaskPool
-import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.components.httpclient.DefaultHttpClient
 import com.goog.libcache.components.httpclient.HttpClient
 import com.goog.libcache.components.infoprovider.DefaultSourceInfoProvider
@@ -14,6 +13,7 @@ import com.goog.libcache.components.infoprovider.SourceInfoProvider
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
+import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.utils.MB
 import java.io.File
 

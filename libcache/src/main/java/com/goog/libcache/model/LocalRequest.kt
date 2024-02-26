@@ -8,17 +8,17 @@ class LocalRequest(
     val socketOutputStream: OutputStream,
     val url: String,
     val method: String,
-    val range: RequestRange,
+    val range: Range,
     val contentType: String,
     val headers: Map<String, String>
 ) {
 
     val partial: Boolean
         get() {
-            if (range.start > 0) {
+            if (range.lower > 0) {
                 return true
             }
-            return range.end > range.start
+            return range.upper > range.lower
         }
 
     fun isGET(): Boolean {

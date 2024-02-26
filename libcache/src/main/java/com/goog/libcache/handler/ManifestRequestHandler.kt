@@ -1,9 +1,9 @@
 package com.goog.libcache.handler
 
 import com.goog.libcache.ProxyEnv
-import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.model.LocalRequest
 
 /**
  * 专门用于处理类似DASH、HLS等文本清单的Handler

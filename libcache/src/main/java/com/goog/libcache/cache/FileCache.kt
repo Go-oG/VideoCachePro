@@ -2,13 +2,9 @@ package com.goog.libcache.cache
 
 import com.goog.libcache.ProxyEnv
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.model.RangeSet2
+import com.goog.libcache.model.Range
+import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.NormalUtil
-import com.goog.libcache.utils.lowerClose
-import com.goog.libcache.utils.upperClose
-import com.google.common.collect.BoundType
-import com.google.common.collect.Range
-import com.google.common.collect.TreeRangeSet
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -84,12 +80,12 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         rangeInfo.flush()
     }
 
-    override fun hasRange(range: Range<Long>): Boolean {
+    override fun hasRange(range: Range): Boolean {
         return rangeInfo.containsRange(range)
     }
 
     //调整优化数据区间
-    override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
+    override fun optRange(range: Range, sourceLength: Long): List<Range> {
 
         val rangeList = rangeInfo.getRanges()
 
@@ -98,7 +94,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         if (rangeList.isEmpty()) {
             return listOf(Range.closed(s, e))
         }
-        val tmpRange = RangeSet2()
+        val tmpRange = RangeSet()
         tmpRange.add(Range.closed(s, e))
 
         for (item in rangeList) {
@@ -109,7 +105,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         return tmpRange.getRanges().toList()
     }
 
-    override fun getCachedRanges(): Set<Range<Long>> {
+    override fun getCachedRanges(): Set<Range> {
         return rangeInfo.getRanges()
     }
 
@@ -157,12 +153,12 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         if (ranges.size != 1) {
             return
         }
-        val s = ranges[0].lowerEndpoint()
+        val s = ranges[0].lower
         if (s != 0L) {
             return
         }
-        var e = ranges[0].upperEndpoint()
-        if (ranges[0].upperBoundType() == BoundType.CLOSED) {
+        var e = ranges[0].upper
+        if (ranges[0].upperType == Range.BoundType.CLOSE) {
             e += 1
         }
         if (e < sourceLength) {

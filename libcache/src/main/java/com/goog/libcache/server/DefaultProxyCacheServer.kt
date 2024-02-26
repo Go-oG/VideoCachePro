@@ -1,6 +1,5 @@
 package com.goog.libcache.server
 
-import android.net.Uri
 import com.goog.libcache.ProxyEnv
 import com.goog.libcache.components.EmptyOutputStream
 import com.goog.libcache.components.FileProvider
@@ -8,7 +7,7 @@ import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.model.LocalRequest
-import com.goog.libcache.model.RequestRange
+import com.goog.libcache.model.Range
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
@@ -88,7 +87,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         }
 
         try {
-            val range = RequestRange(0, cacheSize)
+            val range = Range.closed(0, cacheSize)
             val localRequest = LocalRequest(EmptyOutputStream(), url, "GET", range, "", mapOf())
             dispatchRequest(env, localRequest)
         } catch (e: SocketException) {

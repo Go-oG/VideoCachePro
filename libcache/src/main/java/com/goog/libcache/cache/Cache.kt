@@ -1,6 +1,6 @@
 package com.goog.libcache.cache
 
-import com.google.common.collect.Range
+import com.goog.libcache.model.Range
 import java.io.File
 
 interface Cache {
@@ -11,11 +11,11 @@ interface Cache {
 
     fun flush()
 
-    fun hasRange(range: Range<Long>): Boolean
+    fun hasRange(range: Range): Boolean
 
-    fun optRange(range:Range<Long>,sourceLength:Long):List<Range<Long>>
+    fun optRange(range: Range,sourceLength:Long):List<Range>
 
-    fun getCachedRanges(): Set<Range<Long>>
+    fun getCachedRanges(): Set<Range>
 
     fun getCacheFile(): File
 
