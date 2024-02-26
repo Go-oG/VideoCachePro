@@ -3,6 +3,7 @@ package com.goog.libcache.utils
 import android.net.Uri
 import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.model.Range
+import com.goog.libcache.model.Response
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.lang.IllegalArgumentException
@@ -160,7 +161,6 @@ object HttpUtil {
         return LocalRequest(socket.getOutputStream(), url, method, range, contentType, headers)
     }
 
-
     private fun getRequestMethod(s: String): String {
         if (s.startsWith("get", ignoreCase = true)) {
             return "GET"
@@ -215,8 +215,6 @@ object HttpUtil {
 
         return Range.closed(0, -1)
     }
-
-
 
     private val random = Random.Default
 

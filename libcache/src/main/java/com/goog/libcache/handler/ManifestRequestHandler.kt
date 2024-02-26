@@ -14,7 +14,7 @@ abstract class ManifestRequestHandler(url: String, env: ProxyEnv) : RequestHandl
 
     }
 
-    override fun oneOffHandleProcessor() = true
+    override fun isOnceProcessor() = true
 
     override fun getClientsCount() = 1
 

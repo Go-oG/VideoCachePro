@@ -114,7 +114,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         cacheSource = null
     }
 
-    override fun oneOffHandleProcessor() = false
+    override fun isOnceProcessor() = false
 
     override fun getClientsCount(): Int {
         return clientsCount.get()

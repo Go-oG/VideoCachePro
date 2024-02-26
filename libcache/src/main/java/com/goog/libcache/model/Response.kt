@@ -1,6 +1,8 @@
 package com.goog.libcache.model
 
 import java.io.BufferedReader
+import java.io.InputStream
+import java.io.InputStreamReader
 
 class Response(val code: Int, val headers: Map<String, String>, val body: ResponseBody) {
 
@@ -50,6 +52,24 @@ class Response(val code: Int, val headers: Map<String, String>, val body: Respon
             }
         }
         return content.toString()
+    }
+
+    fun convert(): String {
+        val builder = StringBuilder()
+        builder.append("HTTP/1.1 200 OK\r\n")
+        for (item in headers) {
+            builder.append("${item.key}: ${item.value}\r\n")
+        }
+        builder.append("\r\n")
+        val ins = body.inputStream
+        if (ins != null) {
+            val buffer=BufferedReader(InputStreamReader(ins))
+            while (true){
+                val line= buffer.readLine() ?: break
+                builder.append(line)
+            }
+        }
+        return builder.toString()
     }
 
     fun dispose() {}

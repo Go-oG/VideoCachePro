@@ -25,7 +25,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
 
         for (factory in env.handlerFactoryList) {
             val handler = factory.obtainHandler(env, request)
-            if (handler != null && !handler.oneOffHandleProcessor()) {
+            if (handler != null && !handler.isOnceProcessor()) {
                 processorMap[request.url] = handler
             }
             if (handler != null) {

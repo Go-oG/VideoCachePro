@@ -24,6 +24,9 @@ class LocalRequest(
     fun isGET(): Boolean {
         return method.equals("GET", ignoreCase = true)
     }
+    fun isHead(): Boolean {
+        return method.equals("HEAD", ignoreCase = true)
+    }
 
     fun response(inputStream: InputStream, flush: Boolean) {
         val out = socketOutputStream

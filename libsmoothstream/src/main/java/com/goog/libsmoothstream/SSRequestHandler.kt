@@ -9,7 +9,7 @@ class SSRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
 
     }
 
-    override fun oneOffHandleProcessor() = true
+    override fun isOnceProcessor() = true
 
     override fun getClientsCount() = 1
 }

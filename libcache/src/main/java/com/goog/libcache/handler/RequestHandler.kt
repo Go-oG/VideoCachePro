@@ -24,7 +24,7 @@ abstract class RequestHandler(val url: String, val env: ProxyEnv) {
     abstract fun process(request: LocalRequest)
 
     ///当前处理着是否为一次性处理着
-    abstract fun oneOffHandleProcessor(): Boolean
+    abstract fun isOnceProcessor(): Boolean
 
     abstract fun getClientsCount(): Int
 
