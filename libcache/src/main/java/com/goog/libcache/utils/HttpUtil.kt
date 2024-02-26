@@ -3,9 +3,10 @@ package com.goog.libcache.utils
 import android.net.Uri
 import com.goog.libcache.model.LocalRequest
 import com.goog.libcache.model.Range
-import rawhttp.core.RawHttp
-import rawhttp.core.RawHttpHeaders
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.lang.IllegalArgumentException
+import java.lang.IllegalStateException
 import java.lang.StringBuilder
 import java.net.Socket
 import java.net.URLDecoder
@@ -18,8 +19,6 @@ object HttpUtil {
     private const val HOST = "127.0.0.1"
     private const val CONTENT_TYPE = "Content-Type"
     private val RANGE_HEADER_PATTERN = Pattern.compile("bytes=(\\d+)-(\\d*)")
-
-    private val rawHttp = RawHttp()
 
     fun buildRangeHeader(start: Long, end: Long): String {
         if (start < 0) {
@@ -80,13 +79,12 @@ object HttpUtil {
     }
 
     fun build404Response(): String {
-        val header = RawHttpHeaders.newBuilder()
-            .with("Content-Type", "text/plan")
-            .with("Content-Length", "0")
-            .build()
-        var res = header.toString()
-        res = "HTTP/1.1 404 Not Found\r\n$res"
-        return res
+        val builder = StringBuilder()
+        builder.append("HTTP/1.1 404 Not Found\r\n")
+        builder.append("Content-Type: text/plan\r\n")
+        builder.append("Content-Length: 0\r\n")
+        builder.append("\r\n")
+        return builder.toString()
     }
 
     fun obtainProxyUrl(url: String, port: Int): String {
@@ -133,18 +131,68 @@ object HttpUtil {
     }
 
     fun parseProxyRequest(socket: Socket): LocalRequest {
-        val request = rawHttp.parseRequest(socket.getInputStream())
-        val method: String = request.method
-        val url: String = parseProxyUrl(request.uri.toString())
-        val rawHeader = request.headers
-        val headers: MutableMap<String, String> = mutableMapOf()
-        rawHeader.forEach { s, s2 ->
-            headers[s] = s2
+        val inputStream = socket.getInputStream()
+        val lines = mutableListOf<String>()
+        val render = BufferedReader(InputStreamReader(inputStream))
+        var line: String?
+        while (true) {
+            line = render.readLine()
+            if (line != null) {
+                if (line.isNotBlank()) {
+                    lines.add(line)
+                }
+                continue
+            }
+            break
+
         }
+
+        val headStr = lines.first()
+        val method = getRequestMethod(headStr)
+        if (!(method == "GET" || method == "HEAD")) {
+            throw IllegalStateException("Illegal Request")
+        }
+        val url = getRequestUrl(headStr)
+        val headers = getRequestHeader(lines.subList(0, lines.size))
         val contentType = (headers[CONTENT_TYPE] ?: headers["content-type"]) ?: ""
         val rangeHeader = (headers["Range"] ?: headers["range"]) ?: ""
         val range = parseRange(rangeHeader)
         return LocalRequest(socket.getOutputStream(), url, method, range, contentType, headers)
+    }
+
+
+    private fun getRequestMethod(s: String): String {
+        if (s.startsWith("get", ignoreCase = true)) {
+            return "GET"
+        }
+        if (s.startsWith("head", ignoreCase = true)) {
+            return "HEAD"
+        }
+        return ""
+    }
+
+    private fun getRequestUrl(s: String): String {
+        val firstIndex = s.indexOf(" ")
+        val index = s.lastIndexOf(" ")
+        if (firstIndex < 0 || index < 0 || index <= firstIndex) {
+            throw IllegalArgumentException("Illegal request head: $s")
+        }
+
+        return s.substring(firstIndex + 1, index).trim()
+    }
+
+    private fun getRequestHeader(lines: List<String>): Map<String, String> {
+        val headers = mutableMapOf<String, String>()
+        for (item in lines) {
+            val index = item.indexOf(":")
+            if (index <= 0) {
+                continue
+            }
+            val name = item.substring(0, index).trim()
+            val value = item.substring(index + 1).trim()
+            headers[name] = value
+        }
+        return headers
     }
 
     private fun parseRange(s: String): Range {
@@ -168,7 +216,10 @@ object HttpUtil {
         return Range.closed(0, -1)
     }
 
+
+
     private val random = Random.Default
+
     private val randomChars = listOf(
         'a',
         'b',
@@ -200,6 +251,7 @@ object HttpUtil {
         '1',
         '2', '3', '4', '5', '6', '7', '8', '9'
     )
+
     private fun randomString(length: Int = 8): String {
         val builder = StringBuilder("----")
         for (i in 0 until length) {
