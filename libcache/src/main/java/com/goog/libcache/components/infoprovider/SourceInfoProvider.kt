@@ -1,13 +1,13 @@
 package com.goog.libcache.components.infoprovider
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.SourceInfo
 
 interface SourceInfoProvider {
 
-    fun getInfo(url: String,env: ProxyEnv): SourceInfo
+    fun getInfo(url: String,env: ProxyContext): SourceInfo
 
-    fun putInfo(url: String, sourceInfo: SourceInfo)
+    fun saveInfo(url: String, sourceInfo: SourceInfo)
 
     fun deleteInfo(url: String)
 

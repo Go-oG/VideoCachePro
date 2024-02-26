@@ -4,14 +4,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.LocalRequest
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-abstract class RequestHandler(val url: String, val env: ProxyEnv) {
-    protected val TAG = this::class.java.simpleName
+abstract class RequestHandler(val url: String, val context: ProxyContext) {
+    protected val tag: String = this::class.java.simpleName
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
 

@@ -4,13 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.BaseSQLHelper
 import com.goog.libcache.model.SourceInfo
 import kotlin.jvm.internal.Intrinsics
 
-class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), SourceInfoProvider {
+open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), SourceInfoProvider {
 
     override fun onCreate(db: SQLiteDatabase) {
         Intrinsics.checkNotNull(db)
@@ -21,7 +20,7 @@ class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), Sour
         throw IllegalStateException("Should not be called. There is no any migration")
     }
 
-    override fun getInfo(url: String, env: ProxyEnv): SourceInfo {
+    override fun getInfo(url: String, env: ProxyContext): SourceInfo {
         var cursor: Cursor? = null
         var info: SourceInfo? = try {
             cursor = readableDatabase.query(
@@ -40,11 +39,11 @@ class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), Sour
         val header = env.httpClient.obtainHeaders(url)
         val response = env.httpClient.headRequest(url, header)
         info = SourceInfo(url, response.body.contentLength, response.body.contentType)
-        putInfo(url, info)
+        saveInfo(url, info)
         return info
     }
 
-    override fun putInfo(url: String, sourceInfo: SourceInfo) {
+    override fun saveInfo(url: String, sourceInfo: SourceInfo) {
         deleteInfo(url)
         val values = ContentValues()
         values.put(COLUMN_URL, sourceInfo.url)

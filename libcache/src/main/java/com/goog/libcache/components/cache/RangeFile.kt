@@ -1,15 +1,15 @@
-package com.goog.libcache.cache
+package com.goog.libcache.components.cache
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.Range
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.NormalUtil
 
-class RangeFile(val url: String, val env: ProxyEnv) {
+open class RangeFile(val url: String, val context: ProxyContext) {
 
     private val urlMD5 = NormalUtil.computeMD5(url)
 
-    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(env.context)
+    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(context.context)
 
     private val range = RangeSet()
 

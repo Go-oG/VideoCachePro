@@ -1,6 +1,6 @@
 package com.goog.libcache.server
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.EmptyOutputStream
 import com.goog.libcache.components.FileProvider
 import com.goog.libcache.model.ProxyError
@@ -18,10 +18,10 @@ import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
-class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
+class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env) {
+
     companion object {
         private const val PROXY_HOST = "127.0.0.1"
-        private const val PROXY_URL_QUERY = "originPath"
     }
 
     private val clientsLock = Object()
@@ -34,7 +34,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 
     private var waitConnectionThread: Thread
 
-    //  private var pinger: Pinger
+    // private var pinger: Pinger
 
     init {
         try {
@@ -64,7 +64,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         if (allowCachedFileUri && isCached(url)) {
             val cacheFile = getCacheFile(url)
             touchFileSafely(cacheFile)
-            val uri = FileProvider.fileToUri2(env.context, cacheFile)
+            val uri = FileProvider.fileToUri2(context.context, cacheFile)
             if (uri != null) {
                 return uri.toString()
             }
@@ -83,24 +83,25 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
     override fun preCacheSource(url: String, preCacheSize: Long?) {
         var cacheSize = preCacheSize
         if (cacheSize == null || cacheSize <= 0) {
-            cacheSize = env.preCacheSize
+            cacheSize = context.preCacheSize
         }
 
         try {
             val range = Range.closed(0, cacheSize)
             val localRequest = LocalRequest(EmptyOutputStream(), url, "GET", range, "", mapOf())
-            dispatchRequest(env, localRequest)
+            dispatchRequest(context, localRequest)
         } catch (e: SocketException) {
-            env.notifyError(ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client", error = e))
+            context.notifyError(ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client", error = e))
         } catch (e: Exception) {
-            env.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
+            context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
         }
-
     }
 
     override fun isAlive(): Boolean {
         return livingFlag.get()
     }
+
+    override fun getProxyContext() = context
 
     override fun shutdown() {
         livingFlag.set(false)
@@ -112,7 +113,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
             }
         } catch (e: IOException) {
             livingFlag.set(false)
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_SHUTDOWN,
                     "Error shutting down proxy server",
@@ -124,7 +125,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 
     private fun touchFileSafely(cacheFile: File) {
         try {
-            env.cacheStrategy.touchFile(cacheFile)
+            context.cacheStrategy.touchFile(cacheFile)
         } catch (e: IOException) {
             ProxyLogger.e("Error touching file $cacheFile", e)
         }
@@ -135,12 +136,12 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         try {
             while (!Thread.currentThread().isInterrupted) {
                 val socket = serverSocket.accept()
-                env.taskPool.submitTask(SocketProcessorRunnable(socket))
+                context.taskPool.submitTask(SocketProcessorRunnable(socket))
             }
             livingFlag.set(false)
         } catch (e: IOException) {
             livingFlag.set(false)
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_WAIT_REQUEST,
                     "Error during waiting connection",
@@ -157,10 +158,10 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {
-            dispatchRequest(env, localRequest)
+            dispatchRequest(context, localRequest)
             //  }
         } catch (e: SocketException) {
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_PROCESS,
                     "Closing socket… Socket is closed by client",
@@ -168,7 +169,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
                 )
             )
         } catch (e: Exception) {
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_PROCESS,
                     "Error processing request",
@@ -195,7 +196,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         } catch (e: SocketException) {
             ProxyLogger.d("Releasing input stream… Socket is closed by client.")
         } catch (e: IOException) {
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_CLOSE_SOCKET,
                     "Error closing socket input stream",
@@ -213,7 +214,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
         } catch (e: IOException) {
             val s =
                 "Failed to close socket on proxy side: {}. It seems client have already closed connection"
-            env.notifyError(ProxyError(ProxyError.ERROR_CLOSE_SOCKET, s, error = e))
+            context.notifyError(ProxyError(ProxyError.ERROR_CLOSE_SOCKET, s, error = e))
         }
     }
 
@@ -223,7 +224,7 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
                 socket.close()
             }
         } catch (e: IOException) {
-            env.notifyError(
+            context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_CLOSE_SOCKET,
                     "Error closing socket",
@@ -248,6 +249,5 @@ class DefaultProxyCacheServer(env: ProxyEnv) : AbstractProxyCacheServer(env) {
             processSocket(socket)
         }
     }
-
 
 }

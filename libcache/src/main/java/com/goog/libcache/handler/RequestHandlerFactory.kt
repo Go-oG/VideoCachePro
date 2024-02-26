@@ -1,6 +1,6 @@
 package com.goog.libcache.handler
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.LocalRequest
 
 /**
@@ -9,6 +9,6 @@ import com.goog.libcache.model.LocalRequest
 
 interface RequestHandlerFactory {
 
-    fun obtainHandler(config: ProxyEnv, request: LocalRequest): RequestHandler?
+    fun obtainHandler(context: ProxyContext, request: LocalRequest): RequestHandler?
 
 }

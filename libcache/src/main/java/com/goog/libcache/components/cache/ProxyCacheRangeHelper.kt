@@ -1,4 +1,4 @@
-package com.goog.libcache.cache
+package com.goog.libcache.components.cache
 
 import android.content.ContentValues
 import android.content.Context

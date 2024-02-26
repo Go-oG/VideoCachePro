@@ -2,21 +2,21 @@ package com.goog.libcache.server
 
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.model.LocalRequest
 import java.io.File
 import java.lang.Exception
 import java.util.concurrent.ConcurrentHashMap
 
-abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
-    protected val TAG=this::class.java.simpleName
+abstract class AbstractProxyCacheServer(val context: ProxyContext) : ProxyCacheServer {
+    protected val tag: String =this::class.java.simpleName
 
     private val lockObj = Object()
 
     private val processorMap: MutableMap<String, RequestHandler> = ConcurrentHashMap()
 
-    override fun dispatchRequest(env: ProxyEnv, request: LocalRequest) {
+    override fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
         val processor = processorMap[request.url]
         if (processor != null) {
             processor.process(request)
@@ -111,7 +111,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     override fun shutdown() {
         ProxyLogger.i("Shutdown proxy server start")
         shutdownClients()
-        env.sourceInfoProvider.release()
+        context.sourceInfoProvider.release()
     }
 
     override fun getClientsCount(): Int {
@@ -125,7 +125,7 @@ abstract class AbstractProxyCacheServer(val env: ProxyEnv) : ProxyCacheServer {
     }
 
     override fun getCacheFile(url: String): File {
-        return env.cacheStrategy.generateCacheFile(url)
+        return context.cacheStrategy.generateCacheFile(url)
     }
 
     private fun getClients(url: String): RequestHandler? {

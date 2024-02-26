@@ -9,7 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
+open class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
     private var client: OkHttpClient
 

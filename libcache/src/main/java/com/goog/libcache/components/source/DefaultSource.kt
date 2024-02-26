@@ -1,15 +1,13 @@
-package com.goog.libcache.source
+package com.goog.libcache.components.source
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.Range
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.SourceInfo
 import java.lang.IllegalArgumentException
 
-///代表一个http资源片段
-open class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
-
-    protected val TAG = this::class.java.simpleName
+///代表一个可供下载的http资源片段
+open class DefaultSource(url: String, env: ProxyContext) : Source(url, env) {
 
     ///用于存放不同索引对应的资源
     protected var stopFlag = false
@@ -25,10 +23,8 @@ open class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
         if (end < start) {
             throw IllegalArgumentException("end must > start, current end is $end current start:$start")
         }
-
-        val header = env.httpClient.obtainHeaders(url)
-        response = env.httpClient.getRequest(url, Range.closed(start, end), header)
-
+        val header = context.httpClient.obtainHeaders(url)
+        response = context.httpClient.getRequest(url, Range.closed(start, end), header)
     }
 
     override fun read(buffer: ByteArray): Int {
@@ -48,6 +44,5 @@ open class HttpUrlSource(val url: String, val env: ProxyEnv) : Source {
     override fun toString(): String {
         return "{sourceInfo='$sourceInfo}"
     }
-
 
 }

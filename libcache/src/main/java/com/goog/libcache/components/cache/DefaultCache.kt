@@ -1,6 +1,6 @@
-package com.goog.libcache.cache
+package com.goog.libcache.components.cache
 
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.model.Range
 import com.goog.libcache.model.RangeSet
@@ -10,7 +10,8 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.lang.IllegalArgumentException
 
-class FileCache(val url: String, val env: ProxyEnv) : Cache {
+///默认缓存实现,将数据写入文件 并支持随机读写
+open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context) {
     companion object {
         private const val POSTFIX = "-.wzpdol"
     }
@@ -22,8 +23,8 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
     private val rangeInfo: RangeFile
 
     init {
-        file = env.cacheStrategy.generateCacheFile(url)
-        rangeInfo = RangeFile(url, env)
+        file = context.obtainCachedFile(url)
+        rangeInfo = RangeFile(url, context)
 
         dataFile = if (file.exists() && file.length() > 0) {
             RandomAccessFile(file, "r")
@@ -131,7 +132,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         }
         close()
         rangeInfo.flush()
-        val completedFile = env.cacheStrategy.generateCacheFile(url)
+        val completedFile = context.obtainCachedFile(url)
         val renamed = file.renameTo(completedFile)
         if (!renamed) {
             throw CacheException("Error renaming file $file to $completedFile for completion!")
@@ -139,7 +140,7 @@ class FileCache(val url: String, val env: ProxyEnv) : Cache {
         file = completedFile
         try {
             dataFile = RandomAccessFile(file, "r")
-            env.cacheStrategy.touchFile(file)
+            context.cacheStrategy.touchFile(file)
         } catch (e: IOException) {
             throw CacheException("Error opening $file as disc cache", e)
         }

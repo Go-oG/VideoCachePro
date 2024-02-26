@@ -1,11 +1,11 @@
 package com.goog.libcache.handler.http
 
 import androidx.annotation.CallSuper
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.cache.Cache
+import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.cache.Cache
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.source.Source
+import com.goog.libcache.components.source.Source
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.utils.NormalUtil
 import com.goog.libcache.model.Range
@@ -14,9 +14,9 @@ import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-///实现缓存
-abstract class CacheSource(val env: ProxyEnv, val cache: Cache, val source: Source) {
-    protected val TAG: String = this::class.java.simpleName
+///边读边写的核心实现
+abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: Source) {
+    protected val tag: String = this::class.java.simpleName
     protected val wc = Object()
     protected val stopLock = Object()
 
@@ -57,7 +57,7 @@ abstract class CacheSource(val env: ProxyEnv, val cache: Cache, val source: Sour
         out.flush()
     }
 
-    private fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
+    protected open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
         val range = Range.closed(readOffset, readOffset + length - 1)
         while (!cache.hasRange(range) && !stoppedFlag.get()) {
             waitDatCacheAvailable()

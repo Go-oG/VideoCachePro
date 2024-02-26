@@ -1,9 +1,7 @@
 package com.goog.libcache.handler.http
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.cache.FileCache
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.source.HttpUrlSource
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.model.LocalRequest
@@ -16,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
 ///缓存实现相关
-open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, env) {
+open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandler(url, context) {
 
     @Volatile
     private var cacheSource: CacheSource? = null
@@ -54,7 +52,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         }
 
         if (e <= s) {
-            e = s + env.cacheStrategy.getSegmentMaxSize(processor.source.getInfo())
+            e = s + context.getSegmentMaxSize(processor.source.getInfo())
         }
         if (sourceLength in s..<e) {
             e = sourceLength - 1
@@ -63,7 +61,6 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
             throw IllegalStateException()
         }
         return Range.closed(s, e)
-
     }
 
     ///通过CacheSource实现数据缓存和读取
@@ -75,7 +72,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
 
     ///该方法为直接转发服务端数据(不做任何缓存)
     protected fun responseByOriginServer(out: OutputStream, range: Range) {
-        val urlSource = HttpUrlSource(url, env)
+        val urlSource = context.obtainSource(url)
         try {
             urlSource.open(range.lowerClose(), range.upperClose())
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -99,9 +96,11 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
         if (this.cacheSource != null) {
             return
         }
-        val source = HttpUrlSource(url, env)
-        val cache = FileCache(url, env)
-        val sourceProcessor = HttpCacheSource(env, cache, source)
+
+        val source = context.obtainSource(url)
+        val cache = context.obtainCache(url)
+
+        val sourceProcessor = HttpCacheSource(context, cache, source)
         sourceProcessor.setCacheListener(uiCacheListener)
         this.cacheSource = sourceProcessor
     }
@@ -131,7 +130,7 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
     //判断是否完全使用缓存
     protected fun canUseCache(range: Range): Boolean {
         val source = cacheSource?.source
-        ///长度未知
+        ///长度未知时不允许使用缓存
         return !(source == null || source.length() <= 0)
     }
 
@@ -140,7 +139,6 @@ open class HttpRequestHandler(url: String, env: ProxyEnv) : RequestHandler(url, 
             throw IllegalStateException()
         }
         val processor = cacheSource!!
-
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
         return HttpUtil.buildResponseHeader(range.lower, range.upper, totalLength, mime)

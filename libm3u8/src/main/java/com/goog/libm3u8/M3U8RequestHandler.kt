@@ -1,7 +1,7 @@
 package com.goog.libm3u8
 
 import android.util.Base64
-import com.goog.libcache.ProxyEnv
+import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.model.LocalRequest
@@ -17,7 +17,7 @@ import io.lindstrom.m3u8.parser.ParsingMode
 import java.util.Locale
 
 ///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestHandler(url: String, env: ProxyEnv) : ManifestRequestHandler(url, env) {
+class M3U8RequestHandler(url: String, env: ProxyContext) : ManifestRequestHandler(url, env) {
     private val m3u8TypeSet =
         setOf("application/vnd.apple.mpegurl",
                 "application/x-mpegURL",
@@ -25,8 +25,8 @@ class M3U8RequestHandler(url: String, env: ProxyEnv) : ManifestRequestHandler(ur
                 "audio.mpegurl")
 
     override fun process(request: LocalRequest) {
-        val header = env.httpClient.obtainHeaders(request.url)
-        val response = env.httpClient.getRequest(request.url, null, header)
+        val header = context.obtainHeader(request.url)
+        val response = context.httpClient.getRequest(request.url, null, header)
 
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
@@ -44,9 +44,9 @@ class M3U8RequestHandler(url: String, env: ProxyEnv) : ManifestRequestHandler(ur
         }
         val parentPath = url.substring(0, lastIndex)
 
-        var result = convertMediaPlayListContentUrl(content, parentPath, env.port)
+        var result = convertMediaPlayListContentUrl(content, parentPath, context.port)
         if (result.isBlank()) {
-            result = convertMasterPlaylistContentUrl(content, parentPath, env.port)
+            result = convertMasterPlaylistContentUrl(content, parentPath, context.port)
         }
         if (result.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)

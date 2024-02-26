@@ -1,11 +1,11 @@
 package com.goog.libcache.handler.http
 
-import com.goog.libcache.ProxyEnv
-import com.goog.libcache.cache.Cache
-import com.goog.libcache.source.Source
+import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.cache.Cache
+import com.goog.libcache.components.source.Source
 import com.goog.libcache.listeners.CacheListener
 
-class HttpCacheSource(config: ProxyEnv, cacheImpl: Cache, sourceImpl: Source) :
+open class HttpCacheSource(config: ProxyContext, cacheImpl: Cache, sourceImpl: Source) :
     CacheSource(config, cacheImpl, sourceImpl) {
 
     private var mListener: CacheListener? = null
@@ -19,6 +19,7 @@ class HttpCacheSource(config: ProxyEnv, cacheImpl: Cache, sourceImpl: Source) :
             onCacheUpdate(cache.getCacheFile(), source.getSourceUrl(), percent)
         }
     }
+
 
     companion object {
         private const val NO_CACHE_BARRIER = .2f
