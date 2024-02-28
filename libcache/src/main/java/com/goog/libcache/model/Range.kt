@@ -20,14 +20,13 @@ class Range private constructor(val lower: Long, val lowerType: BoundType,
     }
 
     fun include(other: Range): Boolean {
+        return includeClose(other.lowerClose(),other.upperClose())
+    }
+
+    fun includeClose(lower: Long, upper: Long): Boolean {
         val cs = lowerClose()
         val ce = upperClose()
-
-        val vs = other.lowerClose()
-        val ve = other.upperClose()
-
-        return cs <= vs && ce >= ve
-
+        return cs <= lower && upper <= ce
     }
 
     fun include(other: Long): Boolean {

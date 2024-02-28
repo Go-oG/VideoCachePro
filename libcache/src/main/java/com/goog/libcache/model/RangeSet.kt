@@ -106,6 +106,8 @@ class RangeSet {
         return false
     }
 
+    fun size():Int=rangeList.size
+
     fun isEmpty(): Boolean {
         return rangeList.isEmpty()
     }
@@ -150,9 +152,7 @@ class RangeSet {
         if (rangeList.size <= 1) {
             return list
         }
-
         var preOffset: Long? = null
-
         for (item in rangeList) {
             if (preOffset != null) {
                 val ss = item.lowerClose() - 1
@@ -163,7 +163,6 @@ class RangeSet {
             }
             preOffset = item.upperClose() + 1
         }
-
         return list
     }
 
@@ -204,37 +203,69 @@ class RangeSet {
         if (rangeList.isEmpty()) {
             return 0
         }
+
+        val lower = range.lowerClose()
+        val upper = range.upperClose()
+
         if (rangeList.size == 1) {
             val first = rangeList.first()
-
-            val firstVal = first.lowerClose()
-            val curVal = range.lowerClose()
-            if (curVal > firstVal) {
-                return 1
-            }
-            if (curVal < firstVal) {
-                return 0
-            }
-
-            if (range.upperClose() <= first.upperClose()) {
+            if (first.include(range)) {
                 return -1
             }
 
-            if (first.upperClose() > range.upperClose()) {
+            val firstVal = first.lowerClose()
+            if (lower > firstVal) {
+                return 1
+            }
+            if (lower < firstVal) {
+                return 0
+            }
+            if (first.upperClose() > upper) {
                 return 0
             }
             return 1
         }
-
-        for ((i, item) in rangeList.withIndex()) {
-            if (item.include(range)) {
+        var left = 0
+        var right = rangeList.size - 1
+        while (left < right) {
+            val m = left + (right - left) / 2
+            val center = rangeList[m]
+            if (center.includeClose(lower, upper)) {
                 return -1
             }
-            if (range.lowerClose() < item.lowerClose()) {
-                return i
+            if ((right - left) <= 1) {
+                if (rangeList[left].includeClose(lower, upper)) {
+                    return -1
+                }
+                if (rangeList[right].includeClose(lower, upper)) {
+                    return -1
+                }
+                if (lower < rangeList[left].lowerClose()) {
+                    return left
+                }
+                if (lower < rangeList[right].lowerClose()) {
+                    return right
+                }
+                return right + 1
+            }
+            if (lower >= center.lowerClose()) {
+                val nextIndex = m + 1
+                if (nextIndex < rangeList.size) {
+                    val next = rangeList[nextIndex]
+                    if (next.includeClose(lower, upper)) {
+                        return -1
+                    }
+                    if (lower <= next.lowerClose()) {
+                        return nextIndex
+                    }
+                }
+                left = m
+            } else {
+                right = m
             }
         }
-        return rangeList.size
+
+        throw IllegalStateException("$range size:${size()}")
     }
 
     override fun toString(): String {
