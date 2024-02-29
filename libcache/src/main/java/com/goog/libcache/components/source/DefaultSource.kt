@@ -1,9 +1,9 @@
 package com.goog.libcache.components.source
 
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.model.Range
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.SourceInfo
+import com.google.common.collect.Range
 import java.lang.IllegalArgumentException
 
 ///代表一个可供下载的http资源片段

@@ -1,5 +1,6 @@
 package com.goog.libcache.model
 
+import com.google.common.collect.Range
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -8,17 +9,17 @@ class LocalRequest(
     val socketOutputStream: OutputStream,
     val url: String,
     val method: String,
-    val range: Range,
+    val range: Range<Long>,
     val contentType: String,
     val headers: Map<String, String>
 ) {
 
     val partial: Boolean
         get() {
-            if (range.lower > 0) {
+            if (range.lowerEndpoint() > 0) {
                 return true
             }
-            return range.upper > range.lower
+            return range.upperEndpoint() > range.lowerEndpoint()
         }
 
     fun isGET(): Boolean {

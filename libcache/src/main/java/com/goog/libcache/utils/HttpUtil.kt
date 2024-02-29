@@ -2,8 +2,7 @@ package com.goog.libcache.utils
 
 import android.net.Uri
 import com.goog.libcache.model.LocalRequest
-import com.goog.libcache.model.Range
-import com.goog.libcache.model.Response
+import com.google.common.collect.Range
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.lang.IllegalArgumentException
@@ -195,7 +194,7 @@ object HttpUtil {
         return headers
     }
 
-    private fun parseRange(s: String): Range {
+    private fun parseRange(s: String): Range<Long> {
         val matcher = RANGE_HEADER_PATTERN.matcher(s)
         if (matcher.find()) {
             val startValue = matcher.group(1)!!

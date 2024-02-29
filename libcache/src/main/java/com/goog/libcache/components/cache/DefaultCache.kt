@@ -2,9 +2,12 @@ package com.goog.libcache.components.cache
 
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.model.Range
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
+import com.google.common.collect.BoundType
+import com.google.common.collect.Range
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -81,32 +84,31 @@ open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context
         rangeInfo.flush()
     }
 
-    override fun hasRange(range: Range): Boolean {
+    override fun hasRange(range: Range<Long>): Boolean {
         return rangeInfo.containsRange(range)
     }
 
     //调整优化数据区间
-    override fun optRange(range: Range, sourceLength: Long): List<Range> {
-
+    override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
         val rangeList = rangeInfo.getRanges()
-
         val s = range.lowerClose()
         val e = range.upperClose()
+
         if (rangeList.isEmpty()) {
             return listOf(Range.closed(s, e))
         }
         val tmpRange = RangeSet()
-        tmpRange.add(Range.closed(s, e))
+        tmpRange.addClosed(s, e)
 
         for (item in rangeList) {
             val ss = item.lowerClose()
             val ee = item.upperClose()
-            tmpRange.remove(Range.closed(ss, ee))
+            tmpRange.removeRange(Range.closed(ss, ee))
         }
         return tmpRange.getRanges().toList()
     }
 
-    override fun getCachedRanges(): Set<Range> {
+    override fun getCachedRanges(): List<Range<Long>> {
         return rangeInfo.getRanges()
     }
 
@@ -154,12 +156,12 @@ open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context
         if (ranges.size != 1) {
             return
         }
-        val s = ranges[0].lower
+        val s = ranges[0].lowerClose()
         if (s != 0L) {
             return
         }
-        var e = ranges[0].upper
-        if (ranges[0].upperType == Range.BoundType.CLOSE) {
+        var e = ranges[0].upperEndpoint()
+        if (ranges[0].upperBoundType() == BoundType.CLOSED) {
             e += 1
         }
         if (e < sourceLength) {

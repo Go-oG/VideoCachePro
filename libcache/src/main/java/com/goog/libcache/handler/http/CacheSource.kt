@@ -8,8 +8,11 @@ import com.goog.libcache.model.CacheException
 import com.goog.libcache.components.source.Source
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.utils.NormalUtil
-import com.goog.libcache.model.Range
 import com.goog.libcache.model.RangeSet
+import com.goog.libcache.utils.isClosed
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
+import com.google.common.collect.Range
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,11 +39,11 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     init {
         for (item in cache.getCachedRanges()) {
-            pendingRangeSet.add(item)
+            pendingRangeSet.addRange(item)
         }
     }
 
-    open fun read(out: OutputStream, range: Range) {
+    open fun read(out: OutputStream, range: Range<Long>) {
         loadSegmentSourceAsyncIfNeed(range)
         var readOffset = range.lowerClose()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -73,7 +76,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     }
 
     @Synchronized
-    private fun loadSegmentSourceAsyncIfNeed(requestRange: Range) {
+    private fun loadSegmentSourceAsyncIfNeed(requestRange: Range<Long>) {
         ProxyLogger.i("loadSegmentSourceAsyncIfNeed() start:${requestRange}")
         val range = if (requestRange.isClosed()) requestRange else Range.closed(requestRange.lowerClose(),
                 requestRange.upperClose())
@@ -84,10 +87,10 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         ProxyLogger.i("loadSegmentSourceAsyncIfNeed() load Source $requestRange")
 
         val tmpRange = RangeSet()
-        tmpRange.add(range)
+        tmpRange.addRange(range)
 
         for (item in pendingRangeSet.getRanges()) {
-            tmpRange.remove(item)
+            tmpRange.removeRange(item)
         }
         for (item in tmpRange.getRanges()) {
             val s = item.lowerClose()
@@ -100,7 +103,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
                 readSourceAsync(Range.closed(s, e))
             }
         }
-        pendingRangeSet.add(range)
+        pendingRangeSet.addRange(range)
 
     }
 
@@ -139,7 +142,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     //异步读取资源
     @Synchronized
-    private fun readSourceAsync(range: Range) {
+    private fun readSourceAsync(range: Range<Long>) {
         if (cache.isCompleted() || stoppedFlag.get()) {
             notifyNewCacheDataAvailable(0, 0)
             return

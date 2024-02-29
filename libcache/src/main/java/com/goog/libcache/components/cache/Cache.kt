@@ -1,7 +1,7 @@
 package com.goog.libcache.components.cache
 
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.model.Range
+import com.google.common.collect.Range
 import java.io.File
 
 abstract class Cache(val url: String, val context: ProxyContext) {
@@ -12,11 +12,11 @@ abstract class Cache(val url: String, val context: ProxyContext) {
 
     abstract fun flush()
 
-    abstract fun hasRange(range: Range): Boolean
+    abstract fun hasRange(range: Range<Long>): Boolean
 
-    abstract fun optRange(range: Range, sourceLength: Long): List<Range>
+    abstract fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>>
 
-    abstract fun getCachedRanges(): Set<Range>
+    abstract fun getCachedRanges(): List<Range<Long>>
 
     abstract fun getCacheFile(): File
 

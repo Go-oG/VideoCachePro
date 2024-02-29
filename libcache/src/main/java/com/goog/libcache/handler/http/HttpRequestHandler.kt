@@ -5,7 +5,9 @@ import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.model.LocalRequest
-import com.goog.libcache.model.Range
+import com.goog.libcache.utils.lowerClose
+import com.goog.libcache.utils.upperClose
+import com.google.common.collect.Range
 import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.lang.IllegalStateException
@@ -42,11 +44,11 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
         }
     }
 
-    protected fun adjustRange(range: Range): Range {
+    protected fun adjustRange(range: Range<Long>): Range<Long> {
         val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
-        val s = range.lower
-        var e = range.upper
+        val s = range.lowerEndpoint()
+        var e = range.upperEndpoint()
         if (s in 0..e) {
             return Range.closed(s, e)
         }
@@ -64,14 +66,14 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
     }
 
     ///通过CacheSource实现数据缓存和读取
-    protected fun responseByCacheSource(out: OutputStream, range: Range) {
+    protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
         val processor = cacheSource!!
         processor.read(out, range)
         out.flush()
     }
 
     ///该方法为直接转发服务端数据(不做任何缓存)
-    protected fun responseByOriginServer(out: OutputStream, range: Range) {
+    protected fun responseByOriginServer(out: OutputStream, range: Range<Long>) {
         val urlSource = context.obtainSource(url)
         try {
             urlSource.open(range.lowerClose(), range.upperClose())
@@ -128,20 +130,20 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
     }
 
     //判断是否完全使用缓存
-    protected fun canUseCache(range: Range): Boolean {
+    protected fun canUseCache(range: Range<Long>): Boolean {
         val source = cacheSource?.source
         ///长度未知时不允许使用缓存
         return !(source == null || source.length() <= 0)
     }
 
-    protected fun newResponseHeaders(range: Range): String {
-        if (range.lower !in 0..range.upper) {
+    protected fun newResponseHeaders(range: Range<Long>): String {
+        if (range.lowerEndpoint() !in 0..range.upperEndpoint()) {
             throw IllegalStateException()
         }
         val processor = cacheSource!!
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
-        return HttpUtil.buildResponseHeader(range.lower, range.upper, totalLength, mime)
+        return HttpUtil.buildResponseHeader(range.lowerEndpoint(), range.upperEndpoint(), totalLength, mime)
     }
 
     private fun format(pattern: String, vararg args: Any): String {

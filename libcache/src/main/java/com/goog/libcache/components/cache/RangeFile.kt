@@ -1,9 +1,9 @@
 package com.goog.libcache.components.cache
 
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.model.Range
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.NormalUtil
+import com.google.common.collect.Range
 
 open class RangeFile(val url: String, val context: ProxyContext) {
 
@@ -15,7 +15,7 @@ open class RangeFile(val url: String, val context: ProxyContext) {
 
     init {
         for (item in helper.queryAll(urlMD5)) {
-            range.add(item)
+            range.addRange(item)
         }
     }
 
@@ -44,13 +44,14 @@ open class RangeFile(val url: String, val context: ProxyContext) {
 
     @Synchronized
     fun addClosed(start: Long, end: Long) {
-        range.add(Range.closed(start, end))
+        range.addClosed(start, end)
     }
 
     @Synchronized
-    fun getRanges(): Set<Range> {
-        return range.getRanges().toSet()
+    fun getRanges(): List<Range<Long>> {
+        return range.getRanges()
     }
+
 
 //    fun complement(): Set<Range> {
 //        return range.complement()
@@ -60,11 +61,11 @@ open class RangeFile(val url: String, val context: ProxyContext) {
         return range.contains(offset)
     }
 
-    fun containsRange(range: Range): Boolean {
+    fun containsRange(range: Range<Long>): Boolean {
         return this.range.contains(range)
     }
 
-    fun rangeContaining(offset: Long): Range? {
+    fun rangeContaining(offset: Long): Range<Long>? {
         return range.getOffsetRange(offset)
     }
 

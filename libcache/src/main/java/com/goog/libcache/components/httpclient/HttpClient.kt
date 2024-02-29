@@ -1,13 +1,13 @@
 package com.goog.libcache.components.httpclient
 
-import com.goog.libcache.model.Range
 import com.goog.libcache.model.Response
+import com.google.common.collect.Range
 
 interface HttpClient {
 
     fun obtainHeaders(url: String): Map<String, String>?
 
-    fun getRequest(url: String, range: Range?, headers: Map<String, String>?): Response
+    fun getRequest(url: String, range: Range<Long>?, headers: Map<String, String>?): Response
 
     fun headRequest(url: String, headers: Map<String, String>?): Response
 

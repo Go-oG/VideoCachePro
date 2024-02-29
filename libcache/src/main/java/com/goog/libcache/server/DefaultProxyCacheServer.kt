@@ -7,7 +7,7 @@ import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.model.LocalRequest
-import com.goog.libcache.model.Range
+import com.google.common.collect.Range
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
