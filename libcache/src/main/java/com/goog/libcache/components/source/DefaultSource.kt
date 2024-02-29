@@ -1,5 +1,6 @@
 package com.goog.libcache.components.source
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.SourceInfo
@@ -7,12 +8,12 @@ import com.google.common.collect.Range
 import java.lang.IllegalArgumentException
 
 ///代表一个可供下载的http资源片段
-open class DefaultSource(url: String, env: ProxyContext) : Source(url, env) {
+open class DefaultSource(uri: Uri, env: ProxyContext) : Source(uri, env) {
 
     ///用于存放不同索引对应的资源
     protected var stopFlag = false
 
-    protected var sourceInfo: SourceInfo = env.sourceInfoProvider.getInfo(url, env)
+    protected var sourceInfo: SourceInfo = env.sourceInfoProvider.getInfo(uri, env)
 
     protected var response: Response? = null
 
@@ -23,8 +24,8 @@ open class DefaultSource(url: String, env: ProxyContext) : Source(url, env) {
         if (end < start) {
             throw IllegalArgumentException("end must > start, current end is $end current start:$start")
         }
-        val header = context.httpClient.obtainHeaders(url)
-        response = context.httpClient.getRequest(url, Range.closed(start, end), header)
+        val header = context.httpClient.obtainHeaders(uri)
+        response = context.httpClient.getRequest(uri, Range.closed(start, end), header)
     }
 
     override fun read(buffer: ByteArray): Int {

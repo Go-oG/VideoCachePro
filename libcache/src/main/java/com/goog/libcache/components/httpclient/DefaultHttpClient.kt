@@ -1,5 +1,6 @@
 package com.goog.libcache.components.httpclient
 
+import android.net.Uri
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.ResponseBody
 import com.goog.libcache.utils.HttpUtil
@@ -27,13 +28,13 @@ open class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
 
     }
 
-    override fun obtainHeaders(url: String): Map<String, String>? {
+    override fun obtainHeaders(url: Uri): Map<String, String>? {
         return null
     }
 
-    override fun getRequest(url: String, range: Range<Long>?, headers: Map<String, String>?): Response {
+    override fun getRequest(url: Uri, range: Range<Long>?, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
-            .url(url)
+            .url(url.toString())
         headers?.forEach {
             builder.addHeader(it.key, it.value)
         }
@@ -45,9 +46,9 @@ open class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    override fun headRequest(url: String, headers: Map<String, String>?): Response {
+    override fun headRequest(url: Uri, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
-            .url(url)
+            .url(url.toString())
         headers?.forEach {
             builder.addHeader(it.key, it.value)
         }
@@ -57,9 +58,9 @@ open class DefaultHttpClient(client: OkHttpClient? = null) : HttpClient {
         return convert(response)
     }
 
-    override fun postRequest(url: String, forms: Map<String, String>?, headers: Map<String, String>?): Response {
+    override fun postRequest(url: Uri, forms: Map<String, String>?, headers: Map<String, String>?): Response {
         val builder = Request.Builder()
-            .url(url)
+            .url(url.toString())
         headers?.forEach {
             builder.addHeader(it.key, it.value)
         }

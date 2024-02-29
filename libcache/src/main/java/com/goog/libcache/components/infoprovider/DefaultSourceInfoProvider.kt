@@ -4,9 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.BaseSQLHelper
 import com.goog.libcache.model.SourceInfo
+import com.goog.libcache.utils.NormalUtil
 import kotlin.jvm.internal.Intrinsics
 
 open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), SourceInfoProvider {
@@ -20,13 +22,13 @@ open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context),
         throw IllegalStateException("Should not be called. There is no any migration")
     }
 
-    override fun getInfo(url: String, env: ProxyContext): SourceInfo {
+    override fun getInfo(url: Uri, env: ProxyContext): SourceInfo {
         var cursor: Cursor? = null
         var info: SourceInfo? = try {
             cursor = readableDatabase.query(
-                TABLE,
-                ALL_COLUMNS, "$COLUMN_URL=?",
-                arrayOf(url), null, null, null
+                    TABLE,
+                    ALL_COLUMNS, "$COLUMN_URL=?",
+                    arrayOf(url.toString()), null, null, null
             )
             if (cursor == null || !cursor.moveToFirst()) null else convert(cursor)
         } finally {
@@ -43,17 +45,17 @@ open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context),
         return info
     }
 
-    override fun saveInfo(url: String, sourceInfo: SourceInfo) {
+    override fun saveInfo(url: Uri, sourceInfo: SourceInfo) {
         deleteInfo(url)
         val values = ContentValues()
-        values.put(COLUMN_URL, sourceInfo.url)
+        values.put(COLUMN_URL, sourceInfo.uri.toString())
         values.put(COLUMN_LENGTH, sourceInfo.length)
         values.put(COLUMN_MIME, sourceInfo.mime)
         writableDatabase.insert(TABLE, null, values)
     }
 
-    override fun deleteInfo(url: String) {
-        writableDatabase.delete(TABLE, "$COLUMN_URL=?", arrayOf(url))
+    override fun deleteInfo(url: Uri) {
+        writableDatabase.delete(TABLE, "$COLUMN_URL=?", arrayOf(url.toString()))
     }
 
     override fun release() {
@@ -62,9 +64,9 @@ open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context),
 
     private fun convert(cursor: Cursor): SourceInfo {
         return SourceInfo(
-            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_URL)),
-            cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LENGTH)),
-            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME))
+                Uri.parse(cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_URL))),
+                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LENGTH)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_MIME))
         )
     }
 

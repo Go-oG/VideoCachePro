@@ -1,18 +1,16 @@
 package com.goog.libcache.handler
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.components.logger.ProxyLogger
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.LocalRequest
 
 /**
  * 专门用于处理类似DASH、HLS等文本清单的Handler
  */
-abstract class ManifestRequestHandler(url: String, env: ProxyContext) : RequestHandler(url, env) {
+abstract class ManifestRequestHandler<R : LocalRequest>(url: Uri, env: ProxyContext) : RequestHandler<R>(url, env) {
 
-    override fun process(request: LocalRequest) {
-
-    }
 
     override fun isOnceProcessor() = true
 

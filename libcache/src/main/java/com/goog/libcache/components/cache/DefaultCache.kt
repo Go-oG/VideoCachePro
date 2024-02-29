@@ -1,5 +1,6 @@
 package com.goog.libcache.components.cache
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.model.RangeSet
@@ -14,7 +15,7 @@ import java.io.RandomAccessFile
 import java.lang.IllegalArgumentException
 
 ///默认缓存实现,将数据写入文件 并支持随机读写
-open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context) {
+open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
     companion object {
         private const val POSTFIX = "-.wzpdol"
     }
@@ -26,8 +27,8 @@ open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context
     private val rangeInfo: RangeFile
 
     init {
-        file = context.obtainCachedFile(url)
-        rangeInfo = RangeFile(url, context)
+        file = context.obtainCachedFile(uri)
+        rangeInfo = RangeFile(uri, context)
 
         dataFile = if (file.exists() && file.length() > 0) {
             RandomAccessFile(file, "r")
@@ -134,7 +135,7 @@ open class DefaultCache(url: String, context: ProxyContext) : Cache(url, context
         }
         close()
         rangeInfo.flush()
-        val completedFile = context.obtainCachedFile(url)
+        val completedFile = context.obtainCachedFile(uri)
         val renamed = file.renameTo(completedFile)
         if (!renamed) {
             throw CacheException("Error renaming file $file to $completedFile for completion!")

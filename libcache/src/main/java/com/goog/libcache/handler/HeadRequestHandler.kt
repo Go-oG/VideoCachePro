@@ -1,25 +1,28 @@
 package com.goog.libcache.handler
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.components.request.LocalRequest
 import java.lang.IllegalStateException
 
-class HeadRequestHandler(url: String, context:  ProxyContext) : RequestHandler(url, context) {
-    override fun process(request: LocalRequest) {
+class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler<HttpLocalRequest>(uri, context) {
+    override fun processRequest(request: HttpLocalRequest): Boolean {
         if (!request.isHead()) {
             throw IllegalStateException("")
         }
         val client = context.httpClient
         val headers = mutableMapOf<String, String>()
         headers.putAll(request.headers)
-        val hh = client.obtainHeaders(url)
+        val hh = client.obtainHeaders(uri)
         if (hh != null) {
             headers.putAll(hh)
         }
-        val response = client.headRequest(url, headers)
-        val outputStream = request.socketOutputStream
+        val response = client.headRequest(uri, headers)
+        val outputStream = request.socket.getOutputStream()
         outputStream.write(response.convert().toByteArray())
         outputStream.flush()
+        return true
     }
 
     override fun isOnceProcessor() = true

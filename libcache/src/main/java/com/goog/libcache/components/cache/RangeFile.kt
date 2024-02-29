@@ -1,13 +1,14 @@
 package com.goog.libcache.components.cache
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.NormalUtil
 import com.google.common.collect.Range
 
-open class RangeFile(val url: String, val context: ProxyContext) {
+open class RangeFile(val uri: Uri, val context: ProxyContext) {
 
-    private val urlMD5 = NormalUtil.computeMD5(url)
+    private val urlMD5 = NormalUtil.computeMD5(uri.toString())
 
     private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(context.context)
 

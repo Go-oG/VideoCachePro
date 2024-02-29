@@ -1,22 +1,22 @@
 package com.goog.libcache
 
 import android.content.Context
+import android.net.Uri
 import com.goog.libcache.components.CacheStrategy
 import com.goog.libcache.components.TaskPool
 import com.goog.libcache.components.cache.Cache
 import com.goog.libcache.components.cache.CacheFactory
-import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.httpclient.HttpClient
 import com.goog.libcache.components.infoprovider.SourceInfoProvider
 import com.goog.libcache.components.source.Source
 import com.goog.libcache.components.source.SourceFactory
+import com.goog.libcache.components.UriParser
 import com.goog.libcache.listeners.ErrorListener
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.model.SourceInfo
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Future
-import java.util.concurrent.FutureTask
 import kotlin.properties.Delegates
 
 //存储运行环境相关的组件和相关信息
@@ -26,30 +26,27 @@ class ProxyContext(
     val socketMaxConnectCount: Int,
     val preCacheSize: Long,
 
+    val uriParser: UriParser,
     val cacheStrategy: CacheStrategy,
-
     val taskPool: TaskPool,
     val httpClient: HttpClient,
-
     val sourceInfoProvider: SourceInfoProvider,
-
     val sourceFactory: SourceFactory,
     val cacheFactory: CacheFactory,
 
-    val handlerFactoryList: List<RequestHandlerFactory>,
     val errorListener: ErrorListener?
 ) {
 
     //记录当前的本地端口
     var port by Delegates.notNull<Int>()
 
-    fun obtainSource(url: String): Source = sourceFactory.createSource(url, this)
+    fun obtainSource(uri: Uri): Source = sourceFactory.createSource(uri, this)
 
-    fun obtainCache(url: String): Cache = cacheFactory.createdCache(url, this)
+    fun obtainCache(uri: Uri): Cache = cacheFactory.createdCache(uri, this)
 
-    fun obtainCachedFile(url: String): File = cacheStrategy.generateCacheFile(url)
+    fun obtainCachedFile(uri: Uri): File = cacheStrategy.generateCacheFile(uri)
 
-    fun obtainHeader(url: String):Map<String,String>?=httpClient.obtainHeaders(url)
+    fun obtainHeader(uri: Uri):Map<String,String>?=httpClient.obtainHeaders(uri)
 
     fun getSegmentMaxSize(source: SourceInfo): Long = cacheStrategy.getSegmentMaxSize(source)
 
@@ -65,6 +62,7 @@ class ProxyContext(
         error.printStackTrace()
         errorListener?.onError(error)
     }
+
 
     fun shutdown() {}
 

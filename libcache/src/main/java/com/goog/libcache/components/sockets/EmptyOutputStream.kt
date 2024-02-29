@@ -1,4 +1,4 @@
-package com.goog.libcache.components
+package com.goog.libcache.components.sockets
 
 import java.io.OutputStream
 

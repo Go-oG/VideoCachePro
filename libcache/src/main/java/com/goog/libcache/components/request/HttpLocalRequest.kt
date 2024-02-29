@@ -1,19 +1,20 @@
-package com.goog.libcache.model
+package com.goog.libcache.components.request
 
+import android.net.Uri
+import com.goog.libcache.components.sockets.Socket2
 import com.google.common.collect.Range
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
 
-class LocalRequest(
-    val socketOutputStream: OutputStream,
-    val url: String,
+open class HttpLocalRequest(
+    socket: Socket2,
+    uri: Uri,
+    type: RequestType,
     val method: String,
     val range: Range<Long>,
     val contentType: String,
-    val headers: Map<String, String>
-) {
-
+    val headers: Map<String, String>) : LocalRequest(socket, uri, type) {
     val partial: Boolean
         get() {
             if (range.lowerEndpoint() > 0) {
@@ -25,12 +26,13 @@ class LocalRequest(
     fun isGET(): Boolean {
         return method.equals("GET", ignoreCase = true)
     }
+
     fun isHead(): Boolean {
         return method.equals("HEAD", ignoreCase = true)
     }
 
     fun response(inputStream: InputStream, flush: Boolean) {
-        val out = socketOutputStream
+        val out = socket.getOutputStream()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var readBytes: Int
         while (true) {
@@ -46,7 +48,10 @@ class LocalRequest(
     }
 
     fun response(data: ByteArray, flush: Boolean) {
-        val out = socketOutputStream
+        if(socket.isEmptySocket){
+            return
+        }
+        val out = socket.getOutputStream()
         out.write(data)
         if (flush) {
             out.flush()
@@ -54,7 +59,7 @@ class LocalRequest(
     }
 
     override fun toString(): String {
-        return "$url $method  range:$range $contentType"
+        return "$uri $method  range:$range $contentType"
     }
 
 }

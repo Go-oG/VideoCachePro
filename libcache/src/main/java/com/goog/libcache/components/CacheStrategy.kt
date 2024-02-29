@@ -1,5 +1,6 @@
 package com.goog.libcache.components
 
+import android.net.Uri
 import android.text.TextUtils
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.utils.FileUtil
@@ -55,16 +56,16 @@ open class CacheStrategy(
     /**
      * 生成缓存文件的名字
      */
-    fun generateFileName(url: String): String {
+    fun generateFileName(url: Uri): String {
         val extension = getExtension(url)
-        val name = NormalUtil.computeMD5(url)
+        val name = NormalUtil.computeMD5(url.toString())
         return if (TextUtils.isEmpty(extension)) name else "$name.$extension"
     }
 
     /**
      * 生成最终的缓存文件
      */
-    fun generateCacheFile(url: String): File {
+    fun generateCacheFile(url: Uri): File {
         return File(cacheRoot, generateFileName(url))
     }
 
@@ -93,7 +94,6 @@ open class CacheStrategy(
         }
     }
 
-
     protected fun trim(files: List<File>) {
 //        var totalSize = countTotalSize(files)
 //        var totalCount = files.size
@@ -113,14 +113,17 @@ open class CacheStrategy(
 //        }
     }
 
-    private fun getExtension(url: String): String {
-        val dotIndex = url.lastIndexOf('.')
+    private fun getExtension(uri: Uri): String {
+        val path = uri.lastPathSegment
+        if (path.isNullOrBlank()) {
+            return ""
+        }
 
-        val slashIndex = url.lastIndexOf('/')
-
-        return if (dotIndex != -1 && dotIndex > slashIndex && dotIndex + 2 + MAX_EXTENSION_LENGTH > url.length) url.substring(
-            dotIndex + 1, url.length
-        ) else ""
+        val dotIndex = path.lastIndexOf('.')
+        if (dotIndex == -1) {
+            return ""
+        }
+        return path.substring(0, dotIndex)
     }
 
     private fun countTotalSize(files: List<File>): Long {

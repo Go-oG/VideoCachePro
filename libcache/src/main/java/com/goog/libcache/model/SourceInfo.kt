@@ -1,3 +1,5 @@
 package com.goog.libcache.model
 
-data class SourceInfo(val url: String, val length: Long, val mime: String)
+import android.net.Uri
+
+data class SourceInfo(val uri: Uri, val length: Long, val mime: String)

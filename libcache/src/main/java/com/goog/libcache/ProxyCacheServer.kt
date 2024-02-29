@@ -1,8 +1,8 @@
-package com.goog.libcache.server
+package com.goog.libcache
 
 import android.content.Context
-import com.goog.libcache.ProxyContext
-import com.goog.libcache.handler.HttpRequestHandlerFactory
+import android.net.Uri
+import com.goog.libcache.handler.http.HttpRequestHandlerFactory
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.CacheStrategy
 import com.goog.libcache.components.TaskPool
@@ -15,9 +15,12 @@ import com.goog.libcache.components.infoprovider.SourceInfoProvider
 import com.goog.libcache.components.logger.ProxyLogger
 import com.goog.libcache.components.source.DefaultSourceFactory
 import com.goog.libcache.components.source.SourceFactory
+import com.goog.libcache.handler.http.HttpUriParser
+import com.goog.libcache.components.UriParser
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.server.DefaultProxyCacheServer
 import com.goog.libcache.utils.MB
 import java.io.File
 
@@ -25,13 +28,13 @@ interface ProxyCacheServer {
 
     fun dispatchRequest(env: ProxyContext, request: LocalRequest)
 
-    fun addCacheListener(cacheListener: CacheListener, url: String?)
+    fun addCacheListener(cacheListener: CacheListener, uri: Uri?)
 
-    fun removeCacheListener(cacheListener: CacheListener?, url: String?)
+    fun removeCacheListener(cacheListener: CacheListener?, uri: Uri?)
 
     fun clearCacheListener()
 
-    fun shutdownClient(url: String)
+    fun shutdownClient(uri: Uri)
 
     fun shutdownClients()
 
@@ -39,38 +42,38 @@ interface ProxyCacheServer {
 
     fun getClientsCount(): Int
 
-    fun getProxyUrl(url: String): String {
-        return getProxyUrl(url, true)
+    fun getProxyUrl(uri: Uri): Uri {
+        return getProxyUrl(uri, true)
     }
 
-    fun getProxyUrl(url: String, allowCachedFileUri: Boolean): String
+    fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri
 
-    fun parseProxyUrl(proxyUrl: String): String
+    fun preCacheSource(uri: Uri, preCacheSize: Long?)
 
-    fun preCacheSource(url: String, preCacheSize: Long?)
-
-    fun isCached(url: String): Boolean {
-        val file = getCacheFile(url)
+    fun isCached(uri: Uri): Boolean {
+        val file = getCacheFile(uri)
         return file != null && file.exists()
     }
 
-    fun getCacheFile(url: String): File?
+    fun getCacheFile(uri: Uri): File?
 
     fun isAlive(): Boolean
 
     fun getProxyContext(): ProxyContext
+
+    fun getProxyPort():Int
 
     class Builder {
         var maxReadErrorCount: Int? = null
         var socketMaxConnectCount: Int? = null
         var preCacheSize: Long? = null
 
+        val uriParser: UriParser? = null
         var cacheStrategy: CacheStrategy? = null
         var taskPool: TaskPool? = null
         var httpClient: HttpClient? = null
         var sourceFactory: SourceFactory? = null
         var cacheFactory: CacheFactory? = null
-
         var sourceInfoProvider: SourceInfoProvider? = null
         var errorListener: ErrorListener? = null
         var enableLog: Boolean = true
@@ -91,17 +94,16 @@ interface ProxyCacheServer {
                     maxReadErrorCount ?: 2,
                     socketMaxConnectCount ?: 8,
                     preCacheSize ?: (5 * MB),
+                    uriParser ?: HttpUriParser(),
                     cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
                     taskPool ?: TaskPool(),
                     httpClient ?: DefaultHttpClient(),
                     sourceInfoProvider ?: DefaultSourceInfoProvider(ctx),
                     sourceFactory ?: DefaultSourceFactory(),
                     cacheFactory ?: DefaultCacheFactory(),
-                    factoryList,
                     errorListener
             )
-
-            return DefaultProxyCacheServer(config)
+            return DefaultProxyCacheServer(config, factoryList)
         }
 
         ///后添加的在最前面

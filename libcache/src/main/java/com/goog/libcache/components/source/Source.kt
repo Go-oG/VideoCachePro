@@ -1,9 +1,10 @@
 package com.goog.libcache.components.source
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.SourceInfo
 
-abstract class Source(val url: String,val context: ProxyContext) {
+abstract class Source(val uri: Uri,val context: ProxyContext) {
     protected val tag: String = this::class.java.simpleName
 
     abstract fun open(start: Long, end: Long)
@@ -12,7 +13,7 @@ abstract class Source(val url: String,val context: ProxyContext) {
 
     abstract fun close()
 
-    fun getSourceUrl(): String = getInfo().url
+    fun getSourceUrl(): Uri = getInfo().uri
 
     fun length(): Long = getInfo().length
 

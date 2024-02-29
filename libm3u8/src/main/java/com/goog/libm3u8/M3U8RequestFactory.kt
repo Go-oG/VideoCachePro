@@ -4,22 +4,33 @@ import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.handler.RequestHandlerFactory
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.handler.http.HttpRequestHandlerFactory
+import java.io.ByteArrayInputStream
+import java.net.Socket
 
-class M3U8RequestFactory : RequestHandlerFactory {
+class M3U8RequestFactory : HttpRequestHandlerFactory() {
 
-    override fun obtainHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
-        if (!isM3u8Request(request)) {
-            return null
+    override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
+        if (isM3u8Request(originUri)){
+            return super.obtainProxyUrl(originUri, port)
         }
-        return M3U8RequestHandler(request.url, context)
+        return null
     }
 
-    private fun isM3u8Request(request: LocalRequest): Boolean {
-        val url = request.url
+    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler<*>? {
+        if (!isM3u8Request(request.uri)) {
+            return null
+        }
+        return M3U8RequestHandler(request.uri, context)
+    }
+
+    private fun isM3u8Request(uri: Uri): Boolean {
         try {
-            val uri = Uri.parse(url)
-            val path = uri.path!!
+            val path = uri.lastPathSegment
+            if (path.isNullOrBlank()) {
+                return false
+            }
             return (path.endsWith(".m3u8", ignoreCase = true) || path.endsWith(".m3u", ignoreCase = true))
         } catch (e: Exception) {
             e.printStackTrace()

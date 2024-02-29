@@ -1,16 +1,13 @@
 package com.goog.libdash
 
 import android.net.Uri
-import android.util.Base64
-import com.goog.libcache.utils.HttpUtil
+import com.goog.libcache.handler.http.HttpUriParser
 import com.goog.libdash.manifest.Attribute
 import com.goog.libdash.manifest.DashNode
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.FileWriter
 import java.io.StringWriter
 import java.lang.IllegalStateException
 
@@ -21,7 +18,7 @@ object DashParser {
         throw RuntimeException("Couldn't create XmlPullParserFactory instance", e)
     }
 
-    fun convert(port: Int, baseUrl: String, content: String): String {
+    fun convert(port: Int, uri: Uri, content: String): String {
         val root = convertToDashNode(content)
         val representationList = findAllRepresentation(root)
         if (representationList.isEmpty()) {
@@ -36,7 +33,7 @@ object DashParser {
                 continue
             }
             val urlList = findParentUrlList(node)
-            baseUrlNode.value = mergeUrl(baseUrl, urlList, url)
+            baseUrlNode.value = mergeUrl(uri, urlList, url)
         }
 
         ///对于Dash清单 由于文件格式的多样性我们无法通过直接写死URL来实现代理
@@ -61,6 +58,7 @@ object DashParser {
                     if (url.isNullOrBlank()) {
                         continue
                     }
+
                     child.value = adjustUrl(url)
                 } else if (child.isSegmentTemplateNode()) {
                     val initNode = child.getAttribute("initialization")
@@ -68,7 +66,6 @@ object DashParser {
                     if (initNode != null && !initUrl.isNullOrBlank()) {
                         initNode.value = adjustUrl(initUrl)
                     }
-
                     val mediaNode = child.getAttribute("media")
                     val mediaUrl = mediaNode?.value
                     if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
@@ -99,17 +96,15 @@ object DashParser {
     }
 
     private fun adjustUrl(url: String): String {
-        var proxyUrl=HttpUtil.obtainProxyUrl(url,4040)
-        val uri = Uri.parse(proxyUrl)
+        val proxyUrl=HttpUriParser().obtainProxyUrl(Uri.parse(url),4040)
+        val uri = Uri.parse(proxyUrl.toString())
         val scheme = uri.scheme
         val authority = uri.authority
         val ss="$scheme://$authority"
-        proxyUrl=proxyUrl.substring(ss.length)
-
-        return proxyUrl
+        return proxyUrl.toString().substring(ss.length)
     }
 
-    private fun handleRepresentationNode(node: DashNode, baseUrl: String) {
+    private fun handleRepresentationNode(node: DashNode, baseUrl: Uri) {
         var urlList: List<String>? = null
         val baseUrlNode = node.getChildByTag("BaseURL")
         if (baseUrlNode != null) {
@@ -130,9 +125,7 @@ object DashParser {
                 media.value = mergeUrl(baseUrl, urlList, media.value)
             }
             val initialization = templateNode.getAttribute("initialization")
-            if (initialization != null && initialization.value.isNotBlank() && !initialization.value.startsWith(
-                        "http")
-            ) {
+            if (initialization != null && initialization.value.isNotBlank() && !initialization.value.startsWith("http")) {
                 if (urlList == null) {
                     urlList = findParentUrlList(node)
                 }
@@ -141,12 +134,12 @@ object DashParser {
         }
     }
 
-    private fun mergeUrl(baseUrl: String, urlList: List<String>, subUrl: String): String {
+    private fun mergeUrl(baseUrl: Uri, urlList: List<String>, subUrl: String): String {
         val tmpList = urlList.toMutableList()
         val first = tmpList.firstOrNull()
         val domainUrl =
             if (first == null || !first.startsWith("http")) {
-                baseUrl
+                baseUrl.toString()
             } else {
                 tmpList.removeFirst()
                 first

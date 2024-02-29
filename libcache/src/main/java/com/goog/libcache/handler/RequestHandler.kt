@@ -1,16 +1,17 @@
 package com.goog.libcache.handler
 
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.annotation.CallSuper
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.LocalRequest
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-abstract class RequestHandler(val url: String, val context: ProxyContext) {
+abstract class RequestHandler<R : LocalRequest>(val uri: Uri, val context: ProxyContext) {
     protected val tag: String = this::class.java.simpleName
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
@@ -18,10 +19,14 @@ abstract class RequestHandler(val url: String, val context: ProxyContext) {
     protected val uiCacheListener: CacheListener
 
     init {
-        uiCacheListener = UiListenerHandler(url, listenerList)
+        uiCacheListener = UiListenerHandler(uri, listenerList)
     }
 
-    abstract fun process(request: LocalRequest)
+    fun process(request: LocalRequest): Boolean {
+        return processRequest(request as R)
+    }
+
+    protected abstract fun processRequest(request: R): Boolean
 
     ///当前处理着是否为一次性处理着
     abstract fun isOnceProcessor(): Boolean
@@ -46,7 +51,7 @@ abstract class RequestHandler(val url: String, val context: ProxyContext) {
         listenerList.clear()
     }
 
-    private class UiListenerHandler(private val url: String, listeners: List<CacheListener>) :
+    private class UiListenerHandler(private val uri: Uri, listeners: List<CacheListener>) :
         Handler(Looper.getMainLooper()), CacheListener {
         private val listeners: List<CacheListener>
 
@@ -54,7 +59,7 @@ abstract class RequestHandler(val url: String, val context: ProxyContext) {
             this.listeners = listeners
         }
 
-        override fun onCacheUpdate(cacheFile: File, url: String, percentsAvailable: Int) {
+        override fun onCacheUpdate(cacheFile: File, uri: Uri, percentsAvailable: Int) {
             val message = obtainMessage()
             message.arg1 = percentsAvailable
             message.obj = cacheFile
@@ -63,7 +68,7 @@ abstract class RequestHandler(val url: String, val context: ProxyContext) {
 
         override fun handleMessage(msg: Message) {
             for (cacheListener in listeners) {
-                cacheListener.onCacheUpdate(msg.obj as File, url, msg.arg1)
+                cacheListener.onCacheUpdate(msg.obj as File, uri, msg.arg1)
             }
         }
     }

@@ -1,14 +1,11 @@
 package com.goog.libcache.server
 
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.EmptyOutputStream
-import com.goog.libcache.components.FileProvider
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
-import com.goog.libcache.model.LocalRequest
-import com.google.common.collect.Range
-import java.io.File
+import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.utils.IOUtil
 import java.io.IOException
 import java.lang.Exception
 import java.net.InetAddress
@@ -18,7 +15,8 @@ import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
-class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env) {
+class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
+    AbstractProxyCacheServer(env, factoryList) {
 
     companion object {
         private const val PROXY_HOST = "127.0.0.1"
@@ -30,7 +28,7 @@ class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env)
 
     private val livingFlag = AtomicBoolean(false)
 
-    private var port = 0
+    private var port = -1
 
     private var waitConnectionThread: Thread
 
@@ -60,48 +58,13 @@ class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env)
         }
     }
 
-    override fun getProxyUrl(url: String, allowCachedFileUri: Boolean): String {
-        if (allowCachedFileUri && isCached(url)) {
-            val cacheFile = getCacheFile(url)
-            touchFileSafely(cacheFile)
-            val uri = FileProvider.fileToUri2(context.context, cacheFile)
-            if (uri != null) {
-                return uri.toString()
-            }
-        }
-        if (isAlive()) {
-            return HttpUtil.obtainProxyUrl(url, port)
-        }
-        ProxyLogger.w("Server not alive，return origin url")
-        return url
-    }
 
-    override fun parseProxyUrl(proxyUrl: String): String {
-        return HttpUtil.parseProxyUrl(proxyUrl)
-    }
-
-    override fun preCacheSource(url: String, preCacheSize: Long?) {
-        var cacheSize = preCacheSize
-        if (cacheSize == null || cacheSize <= 0) {
-            cacheSize = context.preCacheSize
-        }
-
-        try {
-            val range = Range.closed(0, cacheSize)
-            val localRequest = LocalRequest(EmptyOutputStream(), url, "GET", range, "", mapOf())
-            dispatchRequest(context, localRequest)
-        } catch (e: SocketException) {
-            context.notifyError(ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client", error = e))
-        } catch (e: Exception) {
-            context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
-        }
-    }
 
     override fun isAlive(): Boolean {
         return livingFlag.get()
     }
 
-    override fun getProxyContext() = context
+    override fun getProxyPort() = port
 
     override fun shutdown() {
         livingFlag.set(false)
@@ -120,14 +83,6 @@ class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env)
                     error = e
                 )
             )
-        }
-    }
-
-    private fun touchFileSafely(cacheFile: File) {
-        try {
-            context.cacheStrategy.touchFile(cacheFile)
-        } catch (e: IOException) {
-            ProxyLogger.e("Error touching file $cacheFile", e)
         }
     }
 
@@ -153,13 +108,25 @@ class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env)
 
     private fun processSocket(socket: Socket) {
         try {
-            val localRequest = HttpUtil.parseProxyRequest(socket)
-            ProxyLogger.d("Request to cache proxy:$localRequest")
+            val inputStream = IOUtil.toByteArrayInputStream(socket.getInputStream())
+
+            for (factory in factoryList) {
+                inputStream.mark(0)
+                val localRequest = factory.parseSocketRequest(socket, inputStream)
+                if (localRequest == null) {
+                    inputStream.reset()
+                    continue
+                }
+                inputStream.reset()
+
+                ProxyLogger.d("Request to cache proxy:$localRequest")
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {
-            dispatchRequest(context, localRequest)
-            //  }
+                dispatchRequest(context, localRequest)
+                //}
+                break
+            }
         } catch (e: SocketException) {
             context.notifyError(
                 ProxyError(
@@ -249,5 +216,6 @@ class DefaultProxyCacheServer(env: ProxyContext) : AbstractProxyCacheServer(env)
             processSocket(socket)
         }
     }
+
 
 }

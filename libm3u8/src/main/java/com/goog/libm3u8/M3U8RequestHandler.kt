@@ -1,10 +1,13 @@
 package com.goog.libm3u8
 
+import android.net.Uri
 import android.util.Base64
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.handler.ManifestRequestHandler
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.components.request.RequestType
 import com.goog.libcache.utils.HttpUtil
 
 import io.lindstrom.m3u8.model.MasterPlaylist
@@ -17,32 +20,35 @@ import io.lindstrom.m3u8.parser.ParsingMode
 import java.util.Locale
 
 ///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestHandler(url: String, env: ProxyContext) : ManifestRequestHandler(url, env) {
+class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler<HttpLocalRequest>(uri, env) {
     private val m3u8TypeSet =
         setOf("application/vnd.apple.mpegurl",
                 "application/x-mpegURL",
                 "application/x-mpegurl",
                 "audio.mpegurl")
 
-    override fun process(request: LocalRequest) {
-        val header = context.obtainHeader(request.url)
-        val response = context.httpClient.getRequest(request.url, null, header)
+    override fun processRequest(request: HttpLocalRequest): Boolean {
+        if (request.type != RequestType.HLS) {
+            return false
+        }
+        val header = context.obtainHeader(request.uri)
+        val response = context.httpClient.getRequest(request.uri, null, header)
 
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
-            return
+            return true
         }
 
         val content = response.string()
         if (content.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
-            return
+            return true
         }
-        val lastIndex = url.lastIndexOf("/")
+        val lastIndex = uri.toString().lastIndexOf("/")
         if (lastIndex == -1) {
-            return
+            return true
         }
-        val parentPath = url.substring(0, lastIndex)
+        val parentPath = uri.toString().substring(0, lastIndex)
 
         var result = convertMediaPlayListContentUrl(content, parentPath, context.port)
         if (result.isBlank()) {
@@ -50,12 +56,13 @@ class M3U8RequestHandler(url: String, env: ProxyContext) : ManifestRequestHandle
         }
         if (result.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
-            return
+            return true
         }
         val length = result.toByteArray().size
         val he=HttpUtil.buildResponseHeader(0,length.toLong(),length.toLong(),response.mime)
         request.response(he.byteInputStream(), false)
         request.response(result.byteInputStream(), true)
+        return true
     }
 
     fun convertMasterPlaylistContentUrl(
@@ -139,7 +146,10 @@ class M3U8RequestHandler(url: String, env: ProxyContext) : ManifestRequestHandle
     }
 
     private fun isM3u8Request1(request: LocalRequest): Boolean {
-        val url = request.url
+        val url = request.uri.lastPathSegment
+        if (url.isNullOrBlank()) {
+            return false
+        }
         return (url.endsWith(".m3u8", ignoreCase = true) || url.endsWith(".m3u", ignoreCase = true))
     }
 

@@ -1,8 +1,9 @@
 package com.goog.libcache.components.source
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 
 interface SourceFactory {
 
-    fun createSource(url: String, context: ProxyContext): Source
+    fun createSource(uri: Uri, context: ProxyContext): Source
 }

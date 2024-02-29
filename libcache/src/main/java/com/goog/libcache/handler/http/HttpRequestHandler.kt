@@ -1,10 +1,12 @@
 package com.goog.libcache.handler.http
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.components.logger.ProxyLogger
-import com.goog.libcache.model.LocalRequest
+import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
@@ -16,23 +18,23 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
 ///缓存实现相关
-open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandler(url, context) {
+open class HttpRequestHandler<R :HttpLocalRequest>(uri: Uri, context: ProxyContext) : RequestHandler<R>(uri, context) {
 
     @Volatile
     private var cacheSource: CacheSource? = null
 
     protected val clientsCount = AtomicInteger(0)
 
-    override fun process(request: LocalRequest) {
+    override fun processRequest(request: R):Boolean {
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()
         try {
-            val out: OutputStream = BufferedOutputStream(request.socketOutputStream)
+            val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
             val adjustRange = adjustRange(request.range)
             val responseHeaders = newResponseHeaders(adjustRange)
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
             ProxyLogger.i(
-                "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
+                    "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
             )
             if (canUseCache(adjustRange)) {
                 responseByCacheSource(out, adjustRange)
@@ -42,6 +44,7 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
         } finally {
             finishProcessRequest()
         }
+        return true
     }
 
     protected fun adjustRange(range: Range<Long>): Range<Long> {
@@ -74,7 +77,7 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
 
     ///该方法为直接转发服务端数据(不做任何缓存)
     protected fun responseByOriginServer(out: OutputStream, range: Range<Long>) {
-        val urlSource = context.obtainSource(url)
+        val urlSource = context.obtainSource(uri)
         try {
             urlSource.open(range.lowerClose(), range.upperClose())
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -99,8 +102,8 @@ open class HttpRequestHandler(url: String, context: ProxyContext) : RequestHandl
             return
         }
 
-        val source = context.obtainSource(url)
-        val cache = context.obtainCache(url)
+        val source = context.obtainSource(uri)
+        val cache = context.obtainCache(uri)
 
         val sourceProcessor = HttpCacheSource(context, cache, source)
         sourceProcessor.setCacheListener(uiCacheListener)

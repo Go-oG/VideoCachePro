@@ -1,5 +1,6 @@
 package com.goog.libcache.ping
 
+import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.components.logger.ProxyLogger
@@ -56,8 +57,7 @@ class Pinger(val host: String, val port: Int, val context: ProxyContext) {
         }
 
     private fun pingServer(): Boolean {
-        val pingUrl = pingUrl
-        val source = context.obtainSource(pingUrl)
+        val source = context.obtainSource(Uri.parse(pingUrl))
         return try {
             val expectedResponse = PING_RESPONSE.toByteArray()
             source.open(0,-1)

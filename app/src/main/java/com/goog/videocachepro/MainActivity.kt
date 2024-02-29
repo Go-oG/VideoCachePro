@@ -1,5 +1,6 @@
 package com.goog.videocachepro
 
+import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.view.View
@@ -7,7 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.goog.libcache.server.ProxyCacheServer
+import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.components.logger.ProxyLogger
 
 class MainActivity : AppCompatActivity() {
@@ -47,7 +48,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun play(url: String) {
-        val proxyUrl = proxyCacheServer.getProxyUrl(url)
+        val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
         ProxyLogger.i("ProxyUrl:$proxyUrl")
         val source = MediaItem.Builder()
             .setUri(proxyUrl)
