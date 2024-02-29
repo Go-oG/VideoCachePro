@@ -13,8 +13,6 @@ abstract class Source(val uri: Uri,val context: ProxyContext) {
 
     abstract fun close()
 
-    fun getSourceUrl(): Uri = getInfo().uri
-
     fun length(): Long = getInfo().length
 
     fun mime(): String = getInfo().mime

@@ -16,7 +16,7 @@ open class HttpCacheSource(config: ProxyContext, cacheImpl: Cache, sourceImpl: S
 
     override fun onCachePercentChanged(percent: Int) {
         mListener?.run {
-            onCacheUpdate(cache.getCacheFile(), source.getSourceUrl(), percent)
+            onCacheUpdate(cache.getCacheFile(), source.uri, percent)
         }
     }
 
