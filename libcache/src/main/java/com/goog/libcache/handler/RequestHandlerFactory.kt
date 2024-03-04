@@ -3,7 +3,6 @@ package com.goog.libcache.handler
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.request.LocalRequest
-import java.io.ByteArrayInputStream
 import java.net.Socket
 
 /**
@@ -20,11 +19,11 @@ interface RequestHandlerFactory {
     /**
      * 解析给定的Socket请求为LocalRequest,如果无法解析请返回null
      */
-    fun parseSocketRequest(socket: Socket, inputStream: ByteArrayInputStream): LocalRequest?
+    fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest?
 
     /**
      *创建一个请求处理者，该请求者必须能处理给定的LocalRequest
      */
-    fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler<*>?
+    fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler?
 
 }

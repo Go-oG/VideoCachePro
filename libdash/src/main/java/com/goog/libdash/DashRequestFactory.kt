@@ -2,12 +2,10 @@ package com.goog.libdash
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.components.request.RequestType
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
-import java.io.ByteArrayInputStream
 import java.net.Socket
 
 class DashRequestFactory : HttpRequestHandlerFactory() {
@@ -19,8 +17,17 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
         return null
     }
 
-    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler<*>? {
-        if(request.type!=RequestType.DASH){
+
+    override fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest? {
+        val result = super.parseSocketRequest(socket, body)
+        if (result !is HttpLocalRequest) {
+            return null
+        }
+        return DashLocalRequest(result.socket, result.uri, result.method, result.range, result.contentType, result.headers);
+    }
+
+    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
+        if (request !is DashLocalRequest) {
             return null
         }
         return DashRequestHandler(request.uri, context)

@@ -2,23 +2,32 @@ package com.goog.libm3u8
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
-import java.io.ByteArrayInputStream
 import java.net.Socket
+
 
 class M3U8RequestFactory : HttpRequestHandlerFactory() {
 
     override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
-        if (isM3u8Request(originUri)){
+        if (isM3u8Request(originUri)) {
             return super.obtainProxyUrl(originUri, port)
         }
         return null
     }
 
-    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler<*>? {
+    override fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest? {
+        val result = super.parseSocketRequest(socket, body)
+        if (result !is HttpLocalRequest) {
+            return null
+        }
+
+        return M3U8LocalRequest(result.socket, result.uri, result.method, result.range, result.contentType, result.headers)
+    }
+
+    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
         if (!isM3u8Request(request.uri)) {
             return null
         }

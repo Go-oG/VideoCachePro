@@ -6,8 +6,8 @@ import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.components.request.LocalRequest
 
-class SSRequestHandler(uri: Uri, env: ProxyContext) : RequestHandler<HttpLocalRequest>(uri, env) {
-    override fun processRequest(request: HttpLocalRequest): Boolean {
+class SSRequestHandler(uri: Uri, env: ProxyContext) : RequestHandler(uri, env) {
+    override fun processRequest(request: LocalRequest): Boolean {
         return false
     }
 

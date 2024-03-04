@@ -11,7 +11,7 @@ import com.goog.libcache.components.request.LocalRequest
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-abstract class RequestHandler<R : LocalRequest>(val uri: Uri, val context: ProxyContext) {
+abstract class RequestHandler(val uri: Uri, val context: ProxyContext) {
     protected val tag: String = this::class.java.simpleName
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
@@ -22,11 +22,7 @@ abstract class RequestHandler<R : LocalRequest>(val uri: Uri, val context: Proxy
         uiCacheListener = UiListenerHandler(uri, listenerList)
     }
 
-    fun process(request: LocalRequest): Boolean {
-        return processRequest(request as R)
-    }
-
-    protected abstract fun processRequest(request: R): Boolean
+    abstract fun processRequest(request: LocalRequest): Boolean
 
     ///当前处理着是否为一次性处理着
     abstract fun isOnceProcessor(): Boolean

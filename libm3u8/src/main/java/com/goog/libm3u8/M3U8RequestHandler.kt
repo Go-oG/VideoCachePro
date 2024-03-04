@@ -20,15 +20,17 @@ import io.lindstrom.m3u8.parser.ParsingMode
 import java.util.Locale
 
 ///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler<HttpLocalRequest>(uri, env) {
+class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(uri, env) {
     private val m3u8TypeSet =
-        setOf("application/vnd.apple.mpegurl",
-                "application/x-mpegURL",
-                "application/x-mpegurl",
-                "audio.mpegurl")
+        setOf(
+            "application/vnd.apple.mpegurl",
+            "application/x-mpegURL",
+            "application/x-mpegurl",
+            "audio.mpegurl"
+        )
 
-    override fun processRequest(request: HttpLocalRequest): Boolean {
-        if (request.type != RequestType.HLS) {
+    override fun processRequest(request: LocalRequest): Boolean {
+        if (request !is M3U8LocalRequest) {
             return false
         }
         val header = context.obtainHeader(request.uri)
@@ -59,7 +61,7 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler<H
             return true
         }
         val length = result.toByteArray().size
-        val he=HttpUtil.buildResponseHeader(0,length.toLong(),length.toLong(),response.mime)
+        val he = HttpUtil.buildResponseHeader(0, length.toLong(), length.toLong(), response.mime)
         request.response(he.byteInputStream(), false)
         request.response(result.byteInputStream(), true)
         return true
@@ -157,4 +159,5 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler<H
         val contentType = info.mime
         return m3u8TypeSet.contains(contentType.lowercase(Locale.ROOT))
     }
+
 }

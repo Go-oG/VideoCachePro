@@ -7,10 +7,12 @@ import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.utils.HttpUtil
 
-class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler<HttpLocalRequest>(uri, context) {
+class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler(uri, context) {
 
-    override fun processRequest(request: HttpLocalRequest):Boolean {
-
+    override fun processRequest(request: LocalRequest): Boolean {
+        if (request !is DashLocalRequest) {
+            return false
+        }
         val header = context.httpClient.obtainHeaders(request.uri)
         val response = context.httpClient.getRequest(request.uri, null, header)
         if (response.code >= 400) {

@@ -28,12 +28,12 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
 
     private val lockObj = Object()
 
-    private val processorMap: MutableMap<Uri, RequestHandler<*>> = ConcurrentHashMap()
+    private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
 
     override fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
         val processor = processorMap[request.uri]
         if (processor != null) {
-            processor.process(request)
+            processor.processRequest(request)
             return
         }
 
@@ -43,7 +43,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                 processorMap[request.uri] = handler
             }
             if (handler != null) {
-                handler.process(request)
+                handler.processRequest(request)
                 return
             }
         }
@@ -202,7 +202,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         }
     }
 
-    private fun getClients(url: Uri): RequestHandler<*>? {
+    private fun getClients(url: Uri): RequestHandler? {
         return processorMap[url]
     }
 

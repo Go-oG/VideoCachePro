@@ -6,11 +6,16 @@ import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.components.request.LocalRequest
 import java.lang.IllegalStateException
 
-class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler<HttpLocalRequest>(uri, context) {
-    override fun processRequest(request: HttpLocalRequest): Boolean {
-        if (!request.isHead()) {
-            throw IllegalStateException("")
+class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
+    override fun processRequest(request: LocalRequest): Boolean {
+        if (request !is HttpLocalRequest) {
+            return false
         }
+
+        if (!request.isHead()) {
+            return false
+        }
+
         val client = context.httpClient
         val headers = mutableMapOf<String, String>()
         headers.putAll(request.headers)

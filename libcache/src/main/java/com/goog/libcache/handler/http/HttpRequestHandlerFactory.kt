@@ -7,11 +7,9 @@ import com.goog.libcache.handler.HeadRequestHandler
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.components.request.RequestType
 import com.goog.libcache.components.sockets.Socket2
 import com.goog.libcache.utils.toType
 import com.google.common.collect.Range
-import java.io.BufferedInputStream
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
 import java.io.InputStreamReader
@@ -26,55 +24,69 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
     protected val uriParser = HttpUriParser()
 
     override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
-        val type = originUri.toType()
-        if (type == RequestType.NORMAL || type == RequestType.UNKNOWN) {
+        val scheme = originUri.scheme
+        if (scheme.isNullOrBlank()) {
+            return null
+        }
+        if ("http".equals(scheme, ignoreCase = true) || "https".equals(scheme, ignoreCase = true)) {
             return uriParser.obtainProxyUrl(originUri, port)
         }
         return null
     }
 
-    override fun parseSocketRequest(socket: Socket, inputStream: ByteArrayInputStream): LocalRequest? {
+    override fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest? {
         val lines = mutableListOf<String>()
-        val render = BufferedReader(InputStreamReader(inputStream))
+        val render = BufferedReader(InputStreamReader(ByteArrayInputStream(body)))
         var line: String?
         while (true) {
             line = render.readLine()
-            if (line != null) {
-                if (line.isNotBlank()) {
-                    lines.add(line)
-                }
-                continue
+            if (line == null) {
+                break
             }
-            break
-
+            if (lines.isEmpty() && !isHttpRequest(line)) {
+                return null
+            }
+            if (line.isNotBlank()) {
+                lines.add(line)
+            }
+            continue
         }
 
         val headStr = lines.first()
-        val method = getRequestMethod(headStr)
+        val method = parseRequestMethod(headStr)
         if (!(method == "GET" || method == "HEAD")) {
             throw IllegalStateException("Illegal Request")
         }
-        //TODO 这里有问题
-        val uri = Uri.parse(getRequestUrl(headStr))
+        val uri = uriParser.parseProxyUrl(parseRequestUrlPath(headStr))
 
-        val headers = getRequestHeader(lines.subList(0, lines.size))
+        val headers = parseRequestHeader(lines)
+
         val contentType = (headers["Content-Type"] ?: headers["content-type"]) ?: ""
         val rangeHeader = (headers["Range"] ?: headers["range"]) ?: ""
         val range = parseRange(rangeHeader)
         return HttpLocalRequest(Socket2(socket), uri, uri.toType(), method, range, contentType, headers)
     }
 
-    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler<*>? {
+    private fun isHttpRequest(string: String): Boolean {
+        val index = string.lastIndexOf(" ")
+        if (index == -1) {
+            return false
+        }
+        val subStr = string.substring(index).trim()
+        return "HTTP/1.1".equals(subStr, ignoreCase = true) || "HTTP/1.0".equals(subStr, ignoreCase = true)
+    }
+
+    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
         if (request !is HttpLocalRequest) {
-            throw IllegalStateException()
+            return null
         }
         if (request.isHead()) {
             return HeadRequestHandler(request.uri, context)
         }
-        return HttpRequestHandler<HttpLocalRequest>(request.uri, context)
+        return HttpRequestHandler(request.uri, context)
     }
 
-    private fun getRequestMethod(s: String): String {
+    private fun parseRequestMethod(s: String): String {
         if (s.startsWith("get", ignoreCase = true)) {
             return "GET"
         }
@@ -84,19 +96,22 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return ""
     }
 
-    private fun getRequestUrl(s: String): String {
-        val firstIndex = s.indexOf(" ")
-        val index = s.lastIndexOf(" ")
+    private fun parseRequestUrlPath(headLine: String): String {
+        val firstIndex = headLine.indexOf(" ")
+        val index = headLine.lastIndexOf(" ")
         if (firstIndex < 0 || index < 0 || index <= firstIndex) {
-            throw IllegalArgumentException("Illegal request head: $s")
+            throw IllegalArgumentException("Illegal request head: $headLine")
         }
-
-        return s.substring(firstIndex + 1, index).trim()
+        return headLine.substring(firstIndex + 1, index).trim()
     }
 
-    private fun getRequestHeader(lines: List<String>): Map<String, String> {
+    private fun parseRequestHeader(lines: List<String>): Map<String, String> {
         val headers = mutableMapOf<String, String>()
-        for (item in lines) {
+        if (lines.size <= 1) {
+            return headers
+        }
+        for (i in 1 until lines.size) {
+            val item = lines[i]
             val index = item.indexOf(":")
             if (index <= 0) {
                 continue

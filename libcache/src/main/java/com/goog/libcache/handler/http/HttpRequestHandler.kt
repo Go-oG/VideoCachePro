@@ -18,14 +18,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
 ///缓存实现相关
-open class HttpRequestHandler<R :HttpLocalRequest>(uri: Uri, context: ProxyContext) : RequestHandler<R>(uri, context) {
+open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
 
     @Volatile
     private var cacheSource: CacheSource? = null
 
     protected val clientsCount = AtomicInteger(0)
 
-    override fun processRequest(request: R):Boolean {
+    override fun processRequest(request: LocalRequest): Boolean {
+        if (request !is HttpLocalRequest) {
+            return false
+        }
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()
         try {
@@ -34,7 +37,7 @@ open class HttpRequestHandler<R :HttpLocalRequest>(uri: Uri, context: ProxyConte
             val responseHeaders = newResponseHeaders(adjustRange)
             out.write(responseHeaders.toByteArray(charset("UTF-8")))
             ProxyLogger.i(
-                    "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
+                "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
             )
             if (canUseCache(adjustRange)) {
                 responseByCacheSource(out, adjustRange)

@@ -59,7 +59,6 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
     }
 
 
-
     override fun isAlive(): Boolean {
         return livingFlag.get()
     }
@@ -108,17 +107,10 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
 
     private fun processSocket(socket: Socket) {
         try {
-            val inputStream = IOUtil.toByteArrayInputStream(socket.getInputStream())
+            val byteArray = IOUtil.toByteArray(socket.getInputStream())
 
             for (factory in factoryList) {
-                inputStream.mark(0)
-                val localRequest = factory.parseSocketRequest(socket, inputStream)
-                if (localRequest == null) {
-                    inputStream.reset()
-                    continue
-                }
-                inputStream.reset()
-
+                val localRequest = factory.parseSocketRequest(socket, byteArray) ?: continue
                 ProxyLogger.d("Request to cache proxy:$localRequest")
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
