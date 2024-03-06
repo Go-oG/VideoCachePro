@@ -5,6 +5,7 @@ import com.goog.libcache.model.ProxyError
 import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.utils.IOUtil
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.lang.Exception
 import java.net.InetAddress
@@ -14,7 +15,7 @@ import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
-class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
+open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
     AbstractProxyCacheServer(env, factoryList) {
 
     companion object {
@@ -106,12 +107,11 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
 
     private fun processSocket(socket: Socket) {
         PLogger.i("$tag processSocket() start() $socket")
-        val lines = IOUtil.toLines(socket.getInputStream())
-        val body = IOUtil.toByteArray2(lines)
+        val pair = readRawRequestData(socket)
         try {
-            PLogger.i("$tag processSocket() convert\n${lines.joinToString("\n")}")
+            PLogger.i("$tag processSocket() convert\n${pair.second.joinToString("\n")}")
             for (factory in factoryList) {
-                val localRequest = factory.parseSocketRequest(socket, lines, body) ?: continue
+                val localRequest = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
                 PLogger.i("$tag processSocket() Factory:${factory::class.java.simpleName}")
 
 //            if (pinger.isPingRequest(localRequest.url)) {
@@ -143,6 +143,35 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
         }
     }
 
+    protected open fun readRawRequestData(socket: Socket): Pair<ByteArray, List<String>> {
+        //Method 1
+        val array = readDataFromSocket(socket)
+        val lines = IOUtil.linesFromByteArray(array)
+        return Pair(array, lines)
+
+        //Method 2
+//        val lines = IOUtil.toLines(socket.getInputStream())
+//        val body = IOUtil.linesToByteArray(lines)
+//        return Pair(body,lines)
+    }
+
+    private fun readDataFromSocket(socket: Socket): ByteArray {
+        val ins = socket.getInputStream()
+        val buff = ByteArray(4096)
+        var bytesRead: Int
+        val bao = ByteArrayOutputStream()
+        while (true) {
+            if (ins.available() <= 0) {
+                break
+            }
+            bytesRead = ins.read(buff, 0, buff.size)
+            if (bytesRead == -1) {
+                break
+            }
+            bao.write(buff, 0, bytesRead)
+        }
+        return bao.toByteArray()
+    }
 
     private fun releaseSocket(socket: Socket) {
         closeSocketInput(socket)
