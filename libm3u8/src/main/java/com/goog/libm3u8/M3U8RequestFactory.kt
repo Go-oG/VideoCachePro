@@ -8,7 +8,6 @@ import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
 import java.net.Socket
 
-
 class M3U8RequestFactory : HttpRequestHandlerFactory() {
 
     override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
@@ -24,7 +23,7 @@ class M3U8RequestFactory : HttpRequestHandlerFactory() {
             return null
         }
 
-        return M3U8LocalRequest(result.socket, result.uri, result.method, result.range, result.contentType, result.headers)
+        return M3U8LocalRequest(result.socket, result.uri, result.method, result.range,  result.headers)
     }
 
     override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {

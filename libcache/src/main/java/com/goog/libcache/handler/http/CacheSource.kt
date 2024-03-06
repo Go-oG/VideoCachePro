@@ -65,9 +65,8 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     }
 
     protected open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
-        val range = Range.closed(readOffset, readOffset + length - 1)
-        while (!cache.hasRange(range) && !stoppedFlag.get()) {
-            waitDatCacheAvailable()
+        while (!stoppedFlag.get() && !cache.hasRange(readOffset, readOffset + length - 1)) {
+            waitCacheDataAvailable()
             checkReadSourceErrorsCount()
         }
         val read = cache.read(readOffset, buffer, length)
@@ -82,11 +81,11 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     @Synchronized
     private fun loadSegmentSourceAsyncIfNeed(requestRange: Range<Long>) {
-        PLogger.i("loadSegmentSourceAsyncIfNeed() start:${requestRange}")
         val range = if (requestRange.isClosed()) requestRange else Range.closed(requestRange.lowerClose(),
                 requestRange.upperClose())
         if (pendingRangeSet.contains(range)) {
             PLogger.i("loadSegmentSourceAsyncIfNeed()${range} already exists")
+            notifyNewCacheDataAvailable()
             return
         }
         PLogger.i("loadSegmentSourceAsyncIfNeed() load Source $range")
@@ -97,6 +96,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         for (item in pendingRangeSet.getRanges()) {
             tmpRange.removeRange(item)
         }
+
         for (item in tmpRange.getRanges()) {
             val s = item.lowerClose()
             val e = item.upperClose()
@@ -105,12 +105,11 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
                 continue
             }
             PLogger.i("loadSegmentSourceAsyncIfNeed() submit task $item adjust:$s..${e}")
+            pendingRangeSet.addClosed(s, e)
             env.taskPool.submitTask {
                 readSourceAsync(Range.closed(s, e))
             }
         }
-        pendingRangeSet.addRange(range)
-
     }
 
     @CallSuper
@@ -147,7 +146,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         }
         val s = range.lowerClose()
         var e = range.upperClose()
-        if (e <= 0) {
+        if (e <s) {
             e = -1
         }
 
@@ -168,7 +167,6 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
                 notifyNewCacheDataAvailable()
             }
             tryComplete()
-            onSourceRead()
         } catch (e: Throwable) {
             readSourceErrorsCount.incrementAndGet()
             onError(e)
@@ -179,9 +177,9 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         }
     }
 
-    ///等待缓存资源可使用
+    ///等待缓存资源可用
     //实际是暂停当前线程
-    private fun waitDatCacheAvailable() {
+    private fun waitCacheDataAvailable() {
         synchronized(wc) {
             try {
                 wc.wait(1000)
@@ -217,9 +215,6 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     }
 
-    protected open fun onSourceRead() {
-        onCachePercentChanged(1f)
-    }
 
     protected open fun tryComplete() {
         synchronized(stopLock) {
@@ -252,6 +247,5 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     open fun removeCacheListener() {
         this.mCacheListener = null
     }
-
 
 }

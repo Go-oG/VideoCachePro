@@ -23,8 +23,7 @@ import java.net.SocketException
 import java.util.concurrent.ConcurrentHashMap
 
 abstract class AbstractProxyCacheServer(val context: ProxyContext,
-    val factoryList: List<RequestHandlerFactory>) :
-    ProxyCacheServer {
+    val factoryList: List<RequestHandlerFactory>) : ProxyCacheServer {
     protected val tag: String = this::class.java.simpleName
 
     private val lockObj = Object()
@@ -32,7 +31,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
 
     fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
-        PLogger.i("$tag dispatchRequest()")
+        PLogger.i("$tag dispatchRequest() $request")
         val processor = processorMap[request.uri]
         if (processor != null) {
             processor.processRequest(request)
@@ -77,7 +76,6 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     }
 
     override fun preCacheSource(uri: Uri, preCacheSize: Long?) {
-
         val type = uri.toType()
         if (type != RequestType.HTTP) {
             PLogger.w("current uri($uri) not support pre cache")
@@ -88,16 +86,19 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         if (cacheSize == null || cacheSize <= 0) {
             cacheSize = context.preCacheSize
         }
-
-        try {
-            val range = CloseRange(0, cacheSize)
-            val localRequest = HttpLocalRequest(Socket2(null), uri, RequestType.HTTP, "GET", range, "", mapOf())
-            dispatchRequest(context, localRequest)
-        } catch (e: SocketException) {
-            context.notifyError(
-                    ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client", error = e))
-        } catch (e: Exception) {
-            context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
+        context.taskPool.submitTask {
+            try {
+                val range = CloseRange(0, cacheSize)
+                val localRequest =
+                    HttpLocalRequest(Socket2(null), uri, RequestType.HTTP, true, "GET", range,  mapOf())
+                dispatchRequest(context, localRequest)
+            } catch (e: SocketException) {
+                context.notifyError(
+                        ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client",
+                                error = e))
+            } catch (e: Exception) {
+                context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
+            }
         }
     }
 

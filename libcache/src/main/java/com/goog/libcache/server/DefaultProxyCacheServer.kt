@@ -106,14 +106,10 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
     }
 
     private fun processSocket(socket: Socket) {
-        PLogger.i("$tag processSocket() start() $socket")
         val pair = readRawRequestData(socket)
         try {
-            PLogger.i("$tag processSocket() convert\n${pair.second.joinToString("\n")}")
             for (factory in factoryList) {
                 val localRequest = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
-                PLogger.i("$tag processSocket() Factory:${factory::class.java.simpleName}")
-
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {

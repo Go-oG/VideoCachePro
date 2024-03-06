@@ -12,13 +12,7 @@ class DashLocalRequest(
     uri: Uri,
     method: String,
     range: CloseRange,
-    contentType: String,
-    headers: Map<String, String>
-) : HttpLocalRequest(
+    headers: Map<String, String>) : HttpLocalRequest(
     socket,
     uri,
-    RequestType.DASH,
-    method, range,
-    contentType,
-    headers
-)
+    RequestType.DASH, false, method, range, headers)

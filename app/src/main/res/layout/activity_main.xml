@@ -37,6 +37,14 @@
         android:text="DASH" />
 
     <Button
+        android:id="@+id/perLoadBTN"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_marginStart="16dp"
+        android:text="PreLoad" />
+
+    <Button
         android:id="@+id/stopBTN"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

@@ -89,6 +89,11 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         return rangeInfo.containsRange(range)
     }
 
+    override fun hasRange(startClose: Long, endClose: Long): Boolean {
+        val s = rangeInfo.rangeContaining(startClose) ?: return false
+        return s.upperClose() >= endClose
+    }
+
     //调整优化数据区间
     override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
         val rangeList = rangeInfo.getRanges()
@@ -115,10 +120,6 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
 
     override fun getCacheFile() = file
 
-    override fun available(): Boolean {
-        return isCompleted()
-    }
-
     override fun close() {
         try {
             dataFile.close()
@@ -128,13 +129,37 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         }
     }
 
-    @Synchronized
-    override fun complete() {
+    override fun tryComplete(sourceLength: Long) {
         if (isCompleted()) {
             return
         }
-        close()
+        if (sourceLength <= 0) {
+            return
+        }
+        val ranges = rangeInfo.getRanges().toList()
+        if (ranges.size != 1) {
+            return
+        }
+        val first = ranges.first()
+        val s = first.lowerClose()
+        if (s != 0L) {
+            return
+        }
+        val e = first.upperClose() + 1
+        if (e < sourceLength) {
+            return
+        }
+
+        complete()
+    }
+
+    @Synchronized
+    private fun complete() {
+        if (isCompleted()) {
+            return
+        }
         rangeInfo.flush()
+        close()
         val completedFile = context.obtainCachedFile(uri)
         val renamed = file.renameTo(completedFile)
         if (!renamed) {
@@ -149,38 +174,9 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         }
     }
 
-    override fun tryComplete(sourceLength: Long) {
-        if (sourceLength <= 0) {
-            return
-        }
-        val ranges = rangeInfo.getRanges().toList()
-        if (ranges.size != 1) {
-            return
-        }
-        val s = ranges[0].lowerClose()
-        if (s != 0L) {
-            return
-        }
-        var e = ranges[0].upperEndpoint()
-        if (ranges[0].upperBoundType() == BoundType.CLOSED) {
-            e += 1
-        }
-        if (e < sourceLength) {
-            return
-        }
-        complete()
-    }
-
     @Synchronized
     override fun isCompleted(): Boolean {
         return !isTempFile(file)
-    }
-
-    override fun completedLength(): Long {
-        if (isCompleted()) {
-            return file.length()
-        }
-        throw IllegalArgumentException()
     }
 
     private fun isTempFile(file: File): Boolean {

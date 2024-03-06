@@ -2,6 +2,7 @@ package com.goog.libcache.components.source
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.model.Response
 import com.goog.libcache.model.SourceInfo
 import com.google.common.collect.Range
@@ -26,6 +27,7 @@ open class DefaultSource(uri: Uri, env: ProxyContext) : Source(uri, env) {
         }
         val header = context.httpClient.obtainHeaders(uri)
         response = context.httpClient.getRequest(uri, Range.closed(start, end), header)
+        PLogger.i("$tag openRawSource() [$start..$end]")
     }
 
     override fun read(buffer: ByteArray): Int {

@@ -29,8 +29,6 @@ class ProxyCacheRangeHelper {
         }
     }
 
-
-
     fun deleteAll(url: String) {
         SQLFactory.executeSQL("delete from $TABLE where $COLUMN_URL=\"$url\"")
     }

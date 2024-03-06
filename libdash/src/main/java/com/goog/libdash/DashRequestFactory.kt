@@ -23,7 +23,7 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
         if (result !is HttpLocalRequest) {
             return null
         }
-        return DashLocalRequest(result.socket, result.uri, result.method, result.range, result.contentType, result.headers);
+        return DashLocalRequest(result.socket, result.uri, result.method, result.range,  result.headers);
     }
 
     override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {

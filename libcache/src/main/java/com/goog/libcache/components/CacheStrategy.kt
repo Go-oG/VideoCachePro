@@ -23,8 +23,8 @@ open class CacheStrategy(
     private val workerThread = Executors.newSingleThreadExecutor()
 
     /**
-     * 判断当前资源是否允许背缓存
-     * @return true 允许背缓存
+     * 判断当前资源是否允许缓存
+     * @return true 允许缓存
      */
     fun allowCache(source: SourceInfo): Boolean {
         if (source.length > 0 && ignoreSize > 0 && source.length <= ignoreSize) {

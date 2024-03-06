@@ -12,6 +12,5 @@ class M3U8LocalRequest(
     uri: Uri,
     method: String,
     range: CloseRange,
-    contentType: String,
     headers: Map<String, String>
-) : HttpLocalRequest(socket, uri, RequestType.HLS, method, range, contentType, headers)
+) : HttpLocalRequest(socket, uri, RequestType.HLS,false, method, range,  headers)

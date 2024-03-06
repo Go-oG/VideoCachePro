@@ -49,20 +49,9 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         val uri = uriParser.parseProxyUrl(parseRequestUrlPath(headStr))
 
         val headers = parseRequestHeader(lines)
-
-        val contentType = (headers["Content-Type"] ?: headers["content-type"]) ?: ""
         val rangeHeader = (headers["Range"] ?: headers["range"]) ?: ""
         val range = parseRange(rangeHeader)
-        return HttpLocalRequest(Socket2(socket), uri, uri.toType(), method, range, contentType, headers)
-    }
-
-    private fun isHttpRequest(string: String): Boolean {
-        val index = string.lastIndexOf(" ")
-        if (index == -1) {
-            return false
-        }
-        val subStr = string.substring(index).trim()
-        return "HTTP/1.1".equals(subStr, ignoreCase = true) || "HTTP/1.0".equals(subStr, ignoreCase = true)
+        return HttpLocalRequest(Socket2(socket), uri, uri.toType(), false, method, range, headers)
     }
 
     override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
@@ -75,7 +64,16 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return HttpRequestHandler(request.uri, context)
     }
 
-    private fun parseRequestMethod(s: String): String {
+    protected open fun isHttpRequest(string: String): Boolean {
+        val index = string.lastIndexOf(" ")
+        if (index == -1) {
+            return false
+        }
+        val subStr = string.substring(index).trim()
+        return "HTTP/1.1".equals(subStr, ignoreCase = true) || "HTTP/1.0".equals(subStr, ignoreCase = true)
+    }
+
+    protected open fun parseRequestMethod(s: String): String {
         if (s.startsWith("get", ignoreCase = true)) {
             return "GET"
         }
@@ -85,7 +83,7 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return ""
     }
 
-    private fun parseRequestUrlPath(headLine: String): String {
+    protected open fun parseRequestUrlPath(headLine: String): String {
         val firstIndex = headLine.indexOf(" ")
         val index = headLine.lastIndexOf(" ")
         if (firstIndex < 0 || index < 0 || index <= firstIndex) {
@@ -94,7 +92,7 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return headLine.substring(firstIndex + 1, index).trim()
     }
 
-    private fun parseRequestHeader(lines: List<String>): Map<String, String> {
+    protected open fun parseRequestHeader(lines: List<String>): Map<String, String> {
         val headers = mutableMapOf<String, String>()
         if (lines.size <= 1) {
             return headers
@@ -112,7 +110,7 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return headers
     }
 
-    private fun parseRange(s: String): CloseRange {
+    protected open fun parseRange(s: String): CloseRange {
         val matcher = rangePattern.matcher(s)
         if (matcher.find()) {
             val startValue = matcher.group(1)!!

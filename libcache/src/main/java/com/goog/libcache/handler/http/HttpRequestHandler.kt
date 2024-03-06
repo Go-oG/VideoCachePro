@@ -15,7 +15,6 @@ import com.google.common.collect.Range
 import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.lang.IllegalStateException
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
@@ -40,7 +39,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         try {
             val adjustRange = adjustRange(request.range)
             val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
-            if (canUseCache(adjustRange)) {
+            if (canUseCache(request, adjustRange)) {
                 responseByCacheSource(out, adjustRange)
             } else {
                 responseByOriginServer(out, adjustRange)
@@ -51,7 +50,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         return true
     }
 
-    protected fun adjustRange(range: CloseRange): Range<Long> {
+    protected open fun adjustRange(range: CloseRange): Range<Long> {
         val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
         val s = range.start
@@ -140,11 +139,17 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         }
     }
 
-    //判断是否完全使用缓存
-    protected fun canUseCache(range: Range<Long>): Boolean {
+    //判断是否能够使用
+    protected fun canUseCache(request: LocalRequest, adjustRange: Range<Long>): Boolean {
         val source = cacheSource?.source
         ///长度未知时不允许使用缓存
-        return !(source == null || source.length() <= 0)
+        if (source == null || source.length() <= 0) {
+            return false
+        }
+        if (request.preLoad) {
+            return true
+        }
+        return context.cacheStrategy.allowCache(source.getInfo())
     }
 
     protected fun newResponseHeaders(range: Range<Long>): String {
@@ -155,10 +160,6 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
         return HttpUtil.buildResponseHeader(range.lowerEndpoint(), range.upperEndpoint(), totalLength, mime)
-    }
-
-    private fun format(pattern: String, vararg args: Any): String {
-        return String.format(Locale.US, pattern, *args)
     }
 
 }

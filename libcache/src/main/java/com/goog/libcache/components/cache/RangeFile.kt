@@ -53,11 +53,6 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
         return range.getRanges()
     }
 
-
-//    fun complement(): Set<Range> {
-//        return range.complement()
-//    }
-
     fun contains(offset: Long): Boolean {
         return range.contains(offset)
     }

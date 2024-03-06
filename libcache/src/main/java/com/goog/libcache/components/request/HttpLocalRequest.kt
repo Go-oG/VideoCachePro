@@ -3,19 +3,16 @@ package com.goog.libcache.components.request
 import android.net.Uri
 import com.goog.libcache.components.sockets.Socket2
 import com.goog.libcache.model.CloseRange
-import com.google.common.collect.Range
 import java.io.InputStream
-import java.io.OutputStream
-import java.net.Socket
 
 open class HttpLocalRequest(
     socket: Socket2,
     uri: Uri,
     type: RequestType,
+    preLoad:Boolean,
     val method: String,
     val range: CloseRange,
-    val contentType: String,
-    val headers: Map<String, String>) : LocalRequest(socket, uri, type) {
+    val headers: Map<String, String>) : LocalRequest(socket, uri, type,preLoad) {
     val partial: Boolean
         get() {
             if (range.start > 0) {
@@ -61,7 +58,7 @@ open class HttpLocalRequest(
     }
 
     override fun toString(): String {
-        return "$uri $method  range:$range $contentType"
+        return "$uri $method  range:$range"
     }
 
 }

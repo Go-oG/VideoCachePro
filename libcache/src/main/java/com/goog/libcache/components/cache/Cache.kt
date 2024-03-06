@@ -15,22 +15,18 @@ abstract class Cache(val uri: Uri, val context: ProxyContext) {
 
     abstract fun hasRange(range: Range<Long>): Boolean
 
+    abstract fun hasRange(startClose: Long, endClose: Long): Boolean
+
     abstract fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>>
 
     abstract fun getCachedRanges(): List<Range<Long>>
 
     abstract fun getCacheFile(): File
 
-    abstract fun available(): Boolean
-
     abstract fun close()
-
-    abstract fun complete()
 
     abstract fun tryComplete(sourceLength: Long)
 
     abstract fun isCompleted(): Boolean
-
-    abstract fun completedLength(): Long
 
 }
