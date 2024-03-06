@@ -32,14 +32,24 @@ class Response(val code: Int, val headers: Map<String, String>, val body: Respon
         }
 
     fun string(): String {
-        val ins = body.inputStream ?: return ""
-        val reader = BufferedReader(ins.bufferedReader(Charsets.UTF_8))
         val content = StringBuilder()
+        for (item in lines()) {
+            content.append(item).append("\n")
+        }
+        return content.toString()
+    }
+
+    fun lines(): List<String> {
+        val ins = body.inputStream ?: return listOf()
+        val reader = ins.bufferedReader(Charsets.UTF_8)
+        val list = mutableListOf<String>()
         try {
-            var line = reader.readLine()
-            while (line != null) {
-                content.append(line)
-                line = reader.readLine()
+            while (true) {
+                val line = reader.readLine()
+                if (line.isNullOrBlank()) {
+                    break
+                }
+                list.add(line)
             }
         } finally {
             try {
@@ -51,8 +61,9 @@ class Response(val code: Int, val headers: Map<String, String>, val body: Respon
             } catch (_: Exception) {
             }
         }
-        return content.toString()
+        return list
     }
+
 
     fun convert(): String {
         val builder = StringBuilder()

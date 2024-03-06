@@ -1,13 +1,12 @@
 package com.goog.libm3u8
 
 import android.net.Uri
-import android.util.Base64
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.components.request.RequestType
+import com.goog.libcache.handler.http.HttpUriParser
 import com.goog.libcache.utils.HttpUtil
 
 import io.lindstrom.m3u8.model.MasterPlaylist
@@ -33,53 +32,46 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
         if (request !is M3U8LocalRequest) {
             return false
         }
+        PLogger.i("$tag processRequest() 开始处理HLS清单文件")
         val header = context.obtainHeader(request.uri)
         val response = context.httpClient.getRequest(request.uri, null, header)
-
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-
-        val content = response.string()
-        if (content.isBlank()) {
+        val content = response.lines()
+        if (content.isEmpty()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        val lastIndex = uri.toString().lastIndexOf("/")
-        if (lastIndex == -1) {
-            return true
-        }
-        val parentPath = uri.toString().substring(0, lastIndex)
-
-        var result = convertMediaPlayListContentUrl(content, parentPath, context.port)
+        var result = convertMediaPlayListContentUrl(request.uri, context.port, content)
         if (result.isBlank()) {
-            result = convertMasterPlaylistContentUrl(content, parentPath, context.port)
+            result = convertMasterPlaylistContentUrl(request.uri, context.port, content)
         }
         if (result.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
+
         val length = result.toByteArray().size
-        val he = HttpUtil.buildResponseHeader(0, length.toLong(), length.toLong(), response.mime)
-        request.response(he.byteInputStream(), false)
-        request.response(result.byteInputStream(), true)
+        val he = HttpUtil.buildResponseHeader(0, length.toLong() - 1, length.toLong(), response.mime)
+        val tt="$he$result\n"
+        request.response(tt.toByteArray(), true)
+
         return true
     }
 
     fun convertMasterPlaylistContentUrl(
-        content: String,
-        originRequestDomain: String,
-        localPort: Int
-    ): String {
+        rawRequestUrl: Uri,
+        localPort: Int,
+        lines: List<String>): String {
         try {
             val parser = MasterPlaylistParser(ParsingMode.LENIENT)
-            val playList = parser.readPlaylist(content)
+            val playList = parser.readPlaylist(lines.listIterator())
             val list = mutableListOf<Variant>()
             for (item in playList.variants()) {
-                val url = adjustUrl(item.uri(), originRequestDomain, localPort)
-                val r = Variant.builder().from(item)
-                    .uri(url).build()
+                val url = appendUrl(item.uri(), rawRequestUrl, localPort)
+                val r = Variant.builder().from(item).uri(url).build()
                 list.add(r)
             }
 
@@ -96,16 +88,15 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
     }
 
     fun convertMediaPlayListContentUrl(
-        content: String,
-        originRequestDomain: String,
-        localPort: Int
-    ): String {
+        rawRequestUrl: Uri,
+        localPort: Int,
+        lines: List<String>): String {
         try {
             val parser = MediaPlaylistParser(ParsingMode.LENIENT)
-            val playList = parser.readPlaylist(content)
+            val playList = parser.readPlaylist(lines.listIterator())
             val list = mutableListOf<MediaSegment>()
             for (item in playList.mediaSegments()) {
-                val url = adjustUrl(item.uri(), originRequestDomain, localPort)
+                val url = appendUrl(item.uri(), rawRequestUrl, localPort)
                 val r = MediaSegment.builder().from(item)
                     .uri(url).build()
                 list.add(r)
@@ -121,30 +112,26 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
         return ""
     }
 
-    private fun adjustUrl(url: String, originRequestDomain: String, localPort: Int): String {
-        var domain = originRequestDomain
-        if (!domain.startsWith("http")) {
-            domain = if (domain.startsWith("/")) {
-                "http:/$domain"
-            } else {
-                "http://$domain"
-            }
-        }
-        if (!domain.endsWith("/")) {
-            domain = "$domain/"
-        }
+    private val uriParser = HttpUriParser()
 
-        var uri = url
-        if (!uri.startsWith("http")) {
-            uri = if (uri.startsWith("/")) {
-                "$domain${uri.substring(1)}"
-            } else {
-                "$domain$uri"
+    private fun appendUrl(url: String, originUri: Uri, localPort: Int): String {
+        var rawUrl = url
+        if (!rawUrl.startsWith("http")) {
+            val paths = originUri.pathSegments
+            val tmpUri = Uri.Builder()
+                .scheme(originUri.scheme)
+                .encodedAuthority(originUri.encodedAuthority)
+            for (i in 0 until paths.size - 1) {
+                val p = paths[i]
+                tmpUri.appendPath(p)
             }
+            tmpUri.appendEncodedPath(url)
+            for (q in originUri.queryParameterNames) {
+                tmpUri.appendQueryParameter(q, originUri.getQueryParameter(q))
+            }
+            rawUrl = tmpUri.build().toString()
         }
-        uri = Base64.encodeToString(url.encodeToByteArray(), Base64.NO_PADDING)
-
-        return "http://127.0.0.1:$localPort/proxy?originPath=$uri"
+        return uriParser.obtainProxyUrl(Uri.parse(rawUrl), localPort).toString()
     }
 
     private fun isM3u8Request1(request: LocalRequest): Boolean {

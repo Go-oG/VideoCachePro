@@ -5,6 +5,9 @@
       <entry key="app">
         <State />
       </entry>
+      <entry key="testUri()">
+        <State />
+      </entry>
       <entry key="useAppContext()">
         <State />
       </entry>

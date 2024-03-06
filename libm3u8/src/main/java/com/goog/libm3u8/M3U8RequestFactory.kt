@@ -22,12 +22,15 @@ class M3U8RequestFactory : HttpRequestHandlerFactory() {
         if (result !is HttpLocalRequest) {
             return null
         }
+        if (!isM3u8Request(result.uri)) {
+            return null
+        }
 
         return M3U8LocalRequest(result.socket, result.uri, result.method, result.range,  result.headers)
     }
 
     override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
-        if (!isM3u8Request(request.uri)) {
+        if (request !is M3U8LocalRequest) {
             return null
         }
         return M3U8RequestHandler(request.uri, context)

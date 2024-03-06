@@ -53,7 +53,10 @@ object HttpUtil {
                 ee = total - 1
             }
             val length = ee - start + 1
-            builder.append("Content-Length: ").append(length).append("\r\n")
+            if(pair){
+                builder.append("Content-Length: ").append(length).append("\r\n")
+            }
+
             if (pair) {
                 if (total > 0) {
                     builder.append("Content-Range: bytes ").append("$start-$ee/$total\r\n")

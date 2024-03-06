@@ -30,9 +30,9 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         if (request !is HttpLocalRequest) {
             return false
         }
-        if (request.type != RequestType.HTTP) {
-            return false
-        }
+//        if (request.type != RequestType.HTTP) {
+//            return false
+//        }
         PLogger.i("$tag Process Request() 调整前:$request\n")
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()

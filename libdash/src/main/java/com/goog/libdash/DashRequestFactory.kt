@@ -17,10 +17,12 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
         return null
     }
 
-
     override fun parseSocketRequest(socket: Socket, lines:List<String>,body:ByteArray): LocalRequest? {
         val result = super.parseSocketRequest(socket, lines, body)
         if (result !is HttpLocalRequest) {
+            return null
+        }
+        if (!isDashRequest(result.uri)) {
             return null
         }
         return DashLocalRequest(result.socket, result.uri, result.method, result.range,  result.headers);
@@ -35,8 +37,18 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
 
     private fun isDashRequest(uri: Uri): Boolean {
         try {
+            val scheme = uri.scheme
+            if (scheme.isNullOrBlank()) {
+                return false
+            }
+            if (!(scheme.startsWith("http") || scheme.startsWith("https"))) {
+                return false
+            }
             val path = uri.lastPathSegment
-            return !(path.isNullOrBlank() || !path.endsWith(".mpd", ignoreCase = true))
+            if (path.isNullOrBlank()) {
+                return false
+            }
+            return path.endsWith(".mpd", ignoreCase = true)
         } catch (e: Exception) {
             e.printStackTrace()
         }

@@ -11,6 +11,8 @@ import androidx.media3.ui.PlayerView
 import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.utils.MB
+import com.goog.libdash.DashRequestFactory
+import com.goog.libm3u8.M3U8RequestFactory
 
 class MainActivity : AppCompatActivity() {
 
@@ -52,6 +54,8 @@ class MainActivity : AppCompatActivity() {
     private fun initProxy() {
         ProxyCacheServer.init(applicationContext)
         proxyCacheServer = ProxyCacheServer.Builder()
+            .addHandlerFactory(DashRequestFactory())
+            .addHandlerFactory(M3U8RequestFactory())
             .build()
     }
 

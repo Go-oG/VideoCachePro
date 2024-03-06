@@ -9,7 +9,7 @@ import com.goog.libcache.handler.http.HttpRequestHandler
 /**
  * 专门用于处理类似DASH、HLS等文本清单的Handler
  */
-abstract class ManifestRequestHandler(url: Uri, env: ProxyContext) : HttpRequestHandler(url, env) {
+abstract  class ManifestRequestHandler(url: Uri, env: ProxyContext) : HttpRequestHandler(url, env) {
 
     override fun isOnceProcessor() = true
 

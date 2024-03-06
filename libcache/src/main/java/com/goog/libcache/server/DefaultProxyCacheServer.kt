@@ -7,13 +7,13 @@ import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.utils.IOUtil
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.lang.Exception
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.Exception
 
 open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
     AbstractProxyCacheServer(env, factoryList) {
@@ -109,15 +109,13 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
         val pair = readRawRequestData(socket)
         try {
             for (factory in factoryList) {
-                val localRequest = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
-//            if (pinger.isPingRequest(localRequest.url)) {
-//                pinger.responseToPing(socket)
-//            } else {
-                dispatchRequest(context, localRequest)
-                //}
-                break
+                try {
+                    val localRequest = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
+                    PLogger.i("$tag processSocket() ${factory::class.java.simpleName}")
+                    dispatchRequest(context, localRequest)
+                    break
+                } catch (ignore: Throwable) { }
             }
-
         } catch (e: SocketException) {
             context.notifyError(
                 ProxyError(
@@ -126,8 +124,7 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
                         error = e)
             )
         } catch (e: Exception) {
-            context.notifyError(
-                ProxyError(
+            context.notifyError(ProxyError(
                     ProxyError.ERROR_PROCESS,
                     "Error processing request",
                     error = e
