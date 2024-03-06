@@ -39,8 +39,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var proxyCacheServer: ProxyCacheServer
 
     private fun initProxy() {
+        ProxyCacheServer.init(applicationContext)
         proxyCacheServer = ProxyCacheServer.Builder()
-            .build(applicationContext)
+            .build()
     }
 
     private fun stopPlay() {

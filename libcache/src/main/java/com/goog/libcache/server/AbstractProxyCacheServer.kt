@@ -32,7 +32,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
 
     fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
-        PLogger.i("dispatchRequest()")
+        PLogger.i("$tag dispatchRequest()")
         val processor = processorMap[request.uri]
         if (processor != null) {
             processor.processRequest(request)
@@ -52,7 +52,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     }
 
     override fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri {
-        PLogger.i("getProxyUrl()")
+        PLogger.i("$tag getProxyUrl() $uri $allowUseCached")
         if (allowUseCached && isCached(uri)) {
             val cacheFile = getCacheFile(uri)
             touchFileSafely(cacheFile)
@@ -69,10 +69,10 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                     return proxyUri
                 }
             }
-            PLogger.w("un support current uri $uri")
+            PLogger.w("$tag un support current uri $uri")
             return uri
         }
-        PLogger.w("Server not alive，return origin url")
+        PLogger.w("$tag Server not alive，return origin url")
         return uri
     }
 

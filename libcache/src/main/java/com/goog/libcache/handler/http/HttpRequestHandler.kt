@@ -34,7 +34,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         if (request.type != RequestType.HTTP) {
             return false
         }
-        PLogger.i("Process Request()\n调整前:$request")
+        PLogger.i("$tag Process Request() 调整前:$request\n")
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()
         try {
@@ -73,7 +73,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
     protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
-        PLogger.i("responseByCacheSource()\n调整后:$range\n响应头:$responseHeaders\n\n")
+        PLogger.i("$tag responseByCacheSource()\n调整后:$range\n响应头:$responseHeaders\n\n")
         val processor = cacheSource!!
         processor.read(out, range)
         out.flush()
@@ -83,7 +83,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
     protected fun responseByOriginServer(out: OutputStream, range: Range<Long>) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
-        PLogger.i("responseByOriginServer()\n调整后:$range\n响应头:$responseHeaders\n\n")
+        PLogger.i("$tag responseByOriginServer()\n调整后:$range\n响应头:\n$responseHeaders\r\n")
         val urlSource = context.obtainSource(uri)
 
         try {

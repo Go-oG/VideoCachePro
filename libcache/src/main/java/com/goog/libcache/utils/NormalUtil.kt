@@ -8,8 +8,8 @@ import java.security.NoSuchAlgorithmException
 
 object NormalUtil {
     private const val TAG = "NormalUtil"
-    const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
+    const val DEFAULT_BUFFER_SIZE = 8 * 1024
 
     fun encode(url: String): String {
         return try {

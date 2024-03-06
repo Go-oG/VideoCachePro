@@ -105,14 +105,14 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
     }
 
     private fun processSocket(socket: Socket) {
-        PLogger.i("processSocket() start() $socket")
+        PLogger.i("$tag processSocket() start() $socket")
         val lines = IOUtil.toLines(socket.getInputStream())
         val body = IOUtil.toByteArray2(lines)
         try {
-            PLogger.i("processSocket() convert $lines")
+            PLogger.i("$tag processSocket() convert\n${lines.joinToString("\n")}")
             for (factory in factoryList) {
                 val localRequest = factory.parseSocketRequest(socket, lines, body) ?: continue
-                PLogger.i("processSocket() Factory:${factory::class.java.simpleName}")
+                PLogger.i("$tag processSocket() Factory:${factory::class.java.simpleName}")
 
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)

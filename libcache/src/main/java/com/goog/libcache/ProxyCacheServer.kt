@@ -1,5 +1,6 @@
 package com.goog.libcache
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
@@ -21,7 +22,23 @@ import com.goog.libcache.server.DefaultProxyCacheServer
 import com.goog.libcache.utils.MB
 import java.io.File
 
+@SuppressLint("StaticFieldLeak")
 interface ProxyCacheServer {
+
+    companion object {
+        private var mContext: Context? = null
+        fun init(context: Context) {
+            mContext = context.applicationContext
+        }
+
+        val context:Context
+            get() {
+                if(mContext==null){
+                    throw NullPointerException("You should call init method in Application onCreate")
+                }
+                return mContext!!
+            }
+    }
 
     fun getProxyUrl(uri: Uri): Uri {
         return getProxyUrl(uri, true)
@@ -72,7 +89,7 @@ interface ProxyCacheServer {
 
         private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
 
-        fun build(context: Context): ProxyCacheServer {
+        fun build(): ProxyCacheServer {
             val ctx = context.applicationContext
             val factoryList = if (handlerFactoryList.isEmpty()) {
                 listOf(HttpRequestHandlerFactory())
@@ -89,7 +106,7 @@ interface ProxyCacheServer {
                     cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
                     taskPool ?: TaskPool(),
                     httpClient ?: DefaultHttpClient(),
-                    sourceInfoProvider ?: DefaultSourceInfoProvider(ctx),
+                    sourceInfoProvider ?: DefaultSourceInfoProvider(),
                     sourceFactory ?: DefaultSourceFactory(),
                     cacheFactory ?: DefaultCacheFactory(),
                     errorListener

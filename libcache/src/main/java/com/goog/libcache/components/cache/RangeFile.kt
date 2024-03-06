@@ -10,7 +10,7 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
 
     private val urlMD5 = NormalUtil.computeMD5(uri.toString())
 
-    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper(context.context)
+    private val helper: ProxyCacheRangeHelper = ProxyCacheRangeHelper()
 
     private val range = RangeSet()
 
