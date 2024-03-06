@@ -58,7 +58,7 @@ fun Uri.toType(): RequestType {
     }
 
     if (scheme == "http" || scheme == "https") {
-        return RequestType.NORMAL
+        return RequestType.HTTP
     }
     return RequestType.UNKNOWN
 }

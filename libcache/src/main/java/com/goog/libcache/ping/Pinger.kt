@@ -3,7 +3,7 @@ package com.goog.libcache.ping
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -13,7 +13,6 @@ import java.net.URISyntaxException
 import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -34,17 +33,17 @@ class Pinger(val host: String, val port: Int, val context: ProxyContext) {
                     return true
                 }
             } catch (e: TimeoutException) {
-                ProxyLogger.w("Error pinging server (attempt: $attempts, timeout: $timeout). ")
+                PLogger.w("Error pinging server (attempt: $attempts, timeout: $timeout). ")
             } catch (e: InterruptedException) {
-                ProxyLogger.e("Error pinging server due to unexpected error", e)
+                PLogger.e("Error pinging server due to unexpected error", e)
             } catch (e: ExecutionException) {
-                ProxyLogger.e("Error pinging server due to unexpected error", e)
+                PLogger.e("Error pinging server due to unexpected error", e)
             }
             attempts++
             timeout *= 2
         }
         val error = String.format("Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s", attempts, timeout / 2, defaultProxies)
-        ProxyLogger.e(error, CacheException(error))
+        PLogger.e(error, CacheException(error))
         return false
     }
 
@@ -64,10 +63,10 @@ class Pinger(val host: String, val port: Int, val context: ProxyContext) {
             val response = ByteArray(expectedResponse.size)
             source.read(response)
             val pingOk = expectedResponse.contentEquals(response)
-            ProxyLogger.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
+            PLogger.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
             pingOk
         } catch (e: CacheException) {
-            ProxyLogger.e("Error reading ping response", e)
+            PLogger.e("Error reading ping response", e)
             false
         } finally {
             source.close()

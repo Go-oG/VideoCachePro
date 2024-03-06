@@ -18,8 +18,8 @@ class M3U8RequestFactory : HttpRequestHandlerFactory() {
         return null
     }
 
-    override fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest? {
-        val result = super.parseSocketRequest(socket, body)
+    override fun parseSocketRequest(socket: Socket, lines:List<String>,body:ByteArray): LocalRequest? {
+        val result = super.parseSocketRequest(socket, lines, body)
         if (result !is HttpLocalRequest) {
             return null
         }

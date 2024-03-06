@@ -9,7 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.goog.libcache.ProxyCacheServer
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun play(url: String) {
         val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
-        ProxyLogger.i("ProxyUrl:$proxyUrl")
+        PLogger.i("ProxyUrl:$proxyUrl")
         val source = MediaItem.Builder()
             .setUri(proxyUrl)
             .build()

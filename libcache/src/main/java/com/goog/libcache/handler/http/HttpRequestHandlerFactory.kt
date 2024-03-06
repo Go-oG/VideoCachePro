@@ -3,11 +3,11 @@ package com.goog.libcache.handler.http
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.request.HttpLocalRequest
-import com.goog.libcache.handler.HeadRequestHandler
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.utils.toType
 import com.google.common.collect.Range
 import java.io.BufferedReader
@@ -34,22 +34,11 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return null
     }
 
-    override fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest? {
-        val lines = mutableListOf<String>()
-        val render = BufferedReader(InputStreamReader(ByteArrayInputStream(body)))
-        var line: String?
-        while (true) {
-            line = render.readLine()
-            if (line == null) {
-                break
-            }
-            if (lines.isEmpty() && !isHttpRequest(line)) {
-                return null
-            }
-            if (line.isNotBlank()) {
-                lines.add(line)
-            }
-            continue
+    override fun parseSocketRequest(socket: Socket,lines:List<String>,body:ByteArray): LocalRequest? {
+        if(lines.isEmpty()){return null}
+        val first=lines.first()
+        if(!isHttpRequest(first)){
+            return null
         }
 
         val headStr = lines.first()
@@ -123,7 +112,7 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return headers
     }
 
-    private fun parseRange(s: String): Range<Long> {
+    private fun parseRange(s: String): CloseRange {
         val matcher = rangePattern.matcher(s)
         if (matcher.find()) {
             val startValue = matcher.group(1)!!
@@ -138,10 +127,10 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
                     -1L
                 }
             }
-            return Range.closed(start, end)
+            return CloseRange(start, end)
         }
 
-        return Range.closed(0, -1)
+        return CloseRange(0, -1)
     }
 
 

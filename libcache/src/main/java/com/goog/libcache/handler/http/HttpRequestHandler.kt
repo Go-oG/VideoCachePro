@@ -4,9 +4,11 @@ import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.utils.HttpUtil
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.components.request.RequestType
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
@@ -29,16 +31,15 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         if (request !is HttpLocalRequest) {
             return false
         }
+        if (request.type != RequestType.HTTP) {
+            return false
+        }
+        PLogger.i("Process Request()\n调整前:$request")
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()
         try {
-            val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
             val adjustRange = adjustRange(request.range)
-            val responseHeaders = newResponseHeaders(adjustRange)
-            out.write(responseHeaders.toByteArray(charset("UTF-8")))
-            ProxyLogger.i(
-                "process()请求:${request}\n调整后:$adjustRange\n响应头:$responseHeaders\n\n"
-            )
+            val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
             if (canUseCache(adjustRange)) {
                 responseByCacheSource(out, adjustRange)
             } else {
@@ -50,14 +51,11 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         return true
     }
 
-    protected fun adjustRange(range: Range<Long>): Range<Long> {
+    protected fun adjustRange(range: CloseRange): Range<Long> {
         val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
-        val s = range.lowerEndpoint()
-        var e = range.upperEndpoint()
-        if (s in 0..e) {
-            return Range.closed(s, e)
-        }
+        val s = range.start
+        var e = range.end
 
         if (e <= s) {
             e = s + context.getSegmentMaxSize(processor.source.getInfo())
@@ -73,6 +71,9 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
 
     ///通过CacheSource实现数据缓存和读取
     protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
+        val responseHeaders = newResponseHeaders(range)
+        out.write(responseHeaders.toByteArray(charset("UTF-8")))
+        PLogger.i("responseByCacheSource()\n调整后:$range\n响应头:$responseHeaders\n\n")
         val processor = cacheSource!!
         processor.read(out, range)
         out.flush()
@@ -80,7 +81,11 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
 
     ///该方法为直接转发服务端数据(不做任何缓存)
     protected fun responseByOriginServer(out: OutputStream, range: Range<Long>) {
+        val responseHeaders = newResponseHeaders(range)
+        out.write(responseHeaders.toByteArray(charset("UTF-8")))
+        PLogger.i("responseByOriginServer()\n调整后:$range\n响应头:$responseHeaders\n\n")
         val urlSource = context.obtainSource(uri)
+
         try {
             urlSource.open(range.lowerClose(), range.upperClose())
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

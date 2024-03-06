@@ -24,7 +24,7 @@ abstract class RequestHandler(val uri: Uri, val context: ProxyContext) {
 
     abstract fun processRequest(request: LocalRequest): Boolean
 
-    ///当前处理着是否为一次性处理着
+    ///当前处理对象是否为一次性对象(即不用缓存该对象)
     abstract fun isOnceProcessor(): Boolean
 
     abstract fun getClientsCount(): Int
@@ -55,16 +55,16 @@ abstract class RequestHandler(val uri: Uri, val context: ProxyContext) {
             this.listeners = listeners
         }
 
-        override fun onCacheUpdate(cacheFile: File, uri: Uri, percentsAvailable: Int) {
+        override fun onCacheUpdate(cacheFile: File, uri: Uri, percent: Float) {
             val message = obtainMessage()
-            message.arg1 = percentsAvailable
+            message.arg1 = (percent * 10000).toInt()
             message.obj = cacheFile
             sendMessage(message)
         }
 
         override fun handleMessage(msg: Message) {
             for (cacheListener in listeners) {
-                cacheListener.onCacheUpdate(msg.obj as File, uri, msg.arg1)
+                cacheListener.onCacheUpdate(msg.obj as File, uri, msg.arg1 / 10000f)
             }
         }
     }

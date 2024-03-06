@@ -14,12 +14,11 @@ open class HttpCacheSource(config: ProxyContext, cacheImpl: Cache, sourceImpl: S
         mListener = cacheListener
     }
 
-    override fun onCachePercentChanged(percent: Int) {
+    override fun onCachePercentChanged(percent: Float) {
         mListener?.run {
             onCacheUpdate(cache.getCacheFile(), source.uri, percent)
         }
     }
-
 
     companion object {
         private const val NO_CACHE_BARRIER = .2f

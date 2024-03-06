@@ -6,12 +6,13 @@ import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.FileProvider
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.components.request.RequestType
 import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.toType
 import com.google.common.collect.Range
@@ -30,13 +31,13 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
 
     private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
 
-    override fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
+    fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
+        PLogger.i("dispatchRequest()")
         val processor = processorMap[request.uri]
         if (processor != null) {
             processor.processRequest(request)
             return
         }
-
         for (factory in factoryList) {
             val handler = factory.createRequestHandler(env, request)
             if (handler != null && !handler.isOnceProcessor()) {
@@ -51,6 +52,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     }
 
     override fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri {
+        PLogger.i("getProxyUrl()")
         if (allowUseCached && isCached(uri)) {
             val cacheFile = getCacheFile(uri)
             touchFileSafely(cacheFile)
@@ -67,18 +69,18 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                     return proxyUri
                 }
             }
-            ProxyLogger.w("un support current uri $uri")
+            PLogger.w("un support current uri $uri")
             return uri
         }
-        ProxyLogger.w("Server not alive，return origin url")
+        PLogger.w("Server not alive，return origin url")
         return uri
     }
 
     override fun preCacheSource(uri: Uri, preCacheSize: Long?) {
 
         val type = uri.toType()
-        if (type != RequestType.NORMAL) {
-            ProxyLogger.w("current uri($uri) not support pre cache")
+        if (type != RequestType.HTTP) {
+            PLogger.w("current uri($uri) not support pre cache")
             return
         }
 
@@ -88,8 +90,8 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         }
 
         try {
-            val range = Range.closed(0, cacheSize)
-            val localRequest = HttpLocalRequest(Socket2(null), uri, RequestType.NORMAL, "GET", range, "", mapOf())
+            val range = CloseRange(0, cacheSize)
+            val localRequest = HttpLocalRequest(Socket2(null), uri, RequestType.HTTP, "GET", range, "", mapOf())
             dispatchRequest(context, localRequest)
         } catch (e: SocketException) {
             context.notifyError(
@@ -98,7 +100,6 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
             context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
         }
     }
-
 
     override fun shutdownClients() {
         synchronized(lockObj) {
@@ -119,7 +120,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     }
 
     override fun shutdown() {
-        ProxyLogger.i("Shutdown proxy server start")
+        PLogger.i("Shutdown proxy server start")
         shutdownClients()
         context.sourceInfoProvider.release()
     }
@@ -138,8 +139,6 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         return context.cacheStrategy.generateCacheFile(uri)
     }
 
-    override fun getProxyContext() = context
-
     override fun addCacheListener(cacheListener: CacheListener, uri: Uri?) {
         synchronized(lockObj) {
             try {
@@ -151,7 +150,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                     getClients(uri)?.addListener(cacheListener)
                 }
             } catch (e: Exception) {
-                ProxyLogger.e("Error registering cache listener", e)
+                PLogger.e("Error registering cache listener", e)
             }
         }
     }
@@ -177,7 +176,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                     }
                 }
             } catch (e: Exception) {
-                ProxyLogger.e("Error removeCacheListener", e)
+                PLogger.e("Error removeCacheListener", e)
             }
         }
     }
@@ -189,7 +188,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
                     item.clearListener()
                 }
             } catch (e: Exception) {
-                ProxyLogger.e("Error clearCacheListener", e)
+                PLogger.e("Error clearCacheListener", e)
             }
         }
     }
@@ -198,7 +197,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         try {
             context.cacheStrategy.touchFile(cacheFile)
         } catch (e: IOException) {
-            ProxyLogger.e("Error touching file $cacheFile", e)
+            PLogger.e("Error touching file $cacheFile", e)
         }
     }
 

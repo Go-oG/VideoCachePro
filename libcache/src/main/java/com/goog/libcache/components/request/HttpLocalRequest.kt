@@ -2,6 +2,7 @@ package com.goog.libcache.components.request
 
 import android.net.Uri
 import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.model.CloseRange
 import com.google.common.collect.Range
 import java.io.InputStream
 import java.io.OutputStream
@@ -12,15 +13,16 @@ open class HttpLocalRequest(
     uri: Uri,
     type: RequestType,
     val method: String,
-    val range: Range<Long>,
+    val range: CloseRange,
     val contentType: String,
     val headers: Map<String, String>) : LocalRequest(socket, uri, type) {
     val partial: Boolean
         get() {
-            if (range.lowerEndpoint() > 0) {
+            if (range.start > 0) {
                 return true
             }
-            return range.upperEndpoint() > range.lowerEndpoint()
+
+            return range.end > range.start
         }
 
     fun isGET(): Boolean {

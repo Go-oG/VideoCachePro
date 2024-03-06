@@ -8,10 +8,10 @@ import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
 
-class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
+class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c,1,"CRDB") {
 
     companion object {
-        private const val TABLE = "RangeInfo"
+        private const val TABLE = "rangetb"
         private const val COLUMN_ID = "uid"
         private const val COLUMN_URL = "url"
         private const val COLUMN_START = "startPos"
@@ -38,7 +38,7 @@ class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
     }
 
     fun deleteAll(url: String) {
-        writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL==\"$url\"")
+        writableDatabase.execSQL("delete from $TABLE where $COLUMN_URL=\"$url\"")
     }
 
     fun insertAll(url: String, ranges: Iterable<Range<Long>>) {
@@ -58,9 +58,7 @@ class ProxyCacheRangeHelper(c: Context) : BaseSQLHelper(c) {
 
     fun queryAll(url: String): List<Range<Long>> {
         val list = mutableListOf<Range<Long>>()
-        val sql = "select * from $TABLE where $COLUMN_URL==\"$url\""
-        val cursor = readableDatabase.rawQuery(sql, null)
-
+        val cursor = readableDatabase.query(TABLE, ALL_COLUMNS, "$COLUMN_URL=?", arrayOf(url), null, null, null)
         while (cursor.moveToNext()) {
             val start = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_START))
             val end = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_END))

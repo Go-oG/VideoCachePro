@@ -1,10 +1,10 @@
-package com.goog.libcache.handler
+package com.goog.libcache.handler.http
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.components.request.LocalRequest
-import java.lang.IllegalStateException
+import com.goog.libcache.handler.RequestHandler
 
 class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
     override fun processRequest(request: LocalRequest): Boolean {

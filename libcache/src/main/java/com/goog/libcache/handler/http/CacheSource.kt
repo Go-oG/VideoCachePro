@@ -6,7 +6,7 @@ import com.goog.libcache.components.cache.Cache
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.components.source.Source
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.utils.NormalUtil
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.isClosed
@@ -16,18 +16,20 @@ import com.google.common.collect.Range
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 ///边读边写的核心实现
 abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: Source) {
     protected val tag: String = this::class.java.simpleName
     protected val wc = Object()
+
     protected val stopLock = Object()
 
     protected val readSourceErrorsCount: AtomicInteger = AtomicInteger()
 
     protected val stoppedFlag = AtomicBoolean(false)
 
-    protected val cachePercent = AtomicInteger(0)
+    protected val cachedLen = AtomicLong(0)
 
     protected var mCacheListener: CacheListener? = null
 
@@ -40,6 +42,8 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     init {
         for (item in cache.getCachedRanges()) {
             pendingRangeSet.addRange(item)
+            val sub = item.upperClose() - item.lowerClose() + 1
+            cachedLen.addAndGet(sub)
         }
     }
 
@@ -67,24 +71,25 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             checkReadSourceErrorsCount()
         }
         val read = cache.read(readOffset, buffer, length)
-        if (cache.isCompleted() && cachePercent.get() != 100) {
-            cachePercent.set(100)
-            onCachePercentChanged(100)
+        if (cache.isCompleted() && cachedLen.get() != source.length()) {
+            if (cachedLen.get() < source.length()) {
+                cachedLen.set(source.length())
+                onCachePercentChanged(1f)
+            }
         }
-
         return read
     }
 
     @Synchronized
     private fun loadSegmentSourceAsyncIfNeed(requestRange: Range<Long>) {
-        ProxyLogger.i("loadSegmentSourceAsyncIfNeed() start:${requestRange}")
+        PLogger.i("loadSegmentSourceAsyncIfNeed() start:${requestRange}")
         val range = if (requestRange.isClosed()) requestRange else Range.closed(requestRange.lowerClose(),
                 requestRange.upperClose())
         if (pendingRangeSet.contains(range)) {
-            ProxyLogger.i("loadSegmentSourceAsyncIfNeed()${requestRange} already exists")
+            PLogger.i("loadSegmentSourceAsyncIfNeed()${range} already exists")
             return
         }
-        ProxyLogger.i("loadSegmentSourceAsyncIfNeed() load Source $requestRange")
+        PLogger.i("loadSegmentSourceAsyncIfNeed() load Source $range")
 
         val tmpRange = RangeSet()
         tmpRange.addRange(range)
@@ -96,9 +101,10 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             val s = item.lowerClose()
             val e = item.upperClose()
             if (e < s) {
+                PLogger.i("loadSegmentSourceAsyncIfNeed() 未知位置:$s..$e")
                 continue
             }
-            ProxyLogger.i("loadSegmentSourceAsyncIfNeed() submit task $item adjust:$s..${e}")
+            PLogger.i("loadSegmentSourceAsyncIfNeed() submit task $item adjust:$s..${e}")
             env.taskPool.submitTask {
                 readSourceAsync(Range.closed(s, e))
             }
@@ -110,7 +116,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     @CallSuper
     open fun shutdown() {
         synchronized(stopLock) {
-            ProxyLogger.d("Shutdown proxy for $source")
+            PLogger.d("Shutdown proxy for $source")
             try {
                 stoppedFlag.set(true)
                 if (sourceReaderThread != null) {
@@ -122,14 +128,6 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             }
         }
         mCacheListener = null
-    }
-
-    open fun setCacheListener(cacheListener: CacheListener) {
-        this.mCacheListener = cacheListener
-    }
-
-    open fun removeCacheListener() {
-        this.mCacheListener = null
     }
 
     protected open fun checkReadSourceErrorsCount() {
@@ -144,7 +142,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     @Synchronized
     private fun readSourceAsync(range: Range<Long>) {
         if (cache.isCompleted() || stoppedFlag.get()) {
-            notifyNewCacheDataAvailable(0, 0)
+            notifyNewCacheDataAvailable()
             return
         }
         val s = range.lowerClose()
@@ -166,7 +164,8 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
                 }
                 cache.write(writeOffset, buffer, 0, readBytes)
                 writeOffset += readBytes
-                notifyNewCacheDataAvailable(writeOffset, source.length())
+                cachedLen.addAndGet(readBytes.toLong())
+                notifyNewCacheDataAvailable()
             }
             tryComplete()
             onSourceRead()
@@ -176,7 +175,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         } finally {
             cache.flush()
             closeSource()
-            notifyNewCacheDataAvailable(writeOffset, source.length())
+            notifyNewCacheDataAvailable()
         }
     }
 
@@ -192,30 +191,34 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         }
     }
 
-    private fun notifyNewCacheDataAvailable(cacheAvailable: Long, sourceAvailable: Long) {
-        onCacheAvailable(cacheAvailable, sourceAvailable)
+    private fun notifyNewCacheDataAvailable() {
+        onCacheAvailable()
         synchronized(wc) { wc.notifyAll() }
     }
 
-    protected open fun onCacheAvailable(cacheAvailable: Long, sourceLength: Long) {
-        val zeroLengthSource = sourceLength == 0L
-        val percents =
-            if (zeroLengthSource) 100 else (cacheAvailable.toFloat() / sourceLength * 100).toInt()
-        val percentsChanged = percents != cachePercent.get()
-        val sourceLengthKnown = sourceLength >= 0
-        if (sourceLengthKnown && percentsChanged) {
-            onCachePercentChanged(percents)
+    protected open fun onCacheAvailable() {
+        if (cache.isCompleted()) {
+            onCachePercentChanged(1f)
+            return
         }
-        cachePercent.set(percents)
+        val all = source.length()
+        val cachesSize = cachedLen.get()
+        if (all <= 0 || cachesSize < 0) {
+            return
+        }
+        var percent = 1f * (cachesSize / all)
+        if (percent > 1) {
+            percent = 1f
+        }
+        onCachePercentChanged(percent)
     }
 
-    protected open fun onCachePercentChanged(percent: Int) {
+    protected open fun onCachePercentChanged(percent: Float) {
 
     }
 
     protected open fun onSourceRead() {
-        cachePercent.set(100)
-        onCachePercentChanged(100)
+        onCachePercentChanged(1f)
     }
 
     protected open fun tryComplete() {
@@ -239,7 +242,16 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     }
 
     protected open fun onError(e: Throwable?) {
-        ProxyLogger.e("ProxyCache error", e)
+        PLogger.e("ProxyCache error", e)
     }
+
+    open fun setCacheListener(cacheListener: CacheListener) {
+        this.mCacheListener = cacheListener
+    }
+
+    open fun removeCacheListener() {
+        this.mCacheListener = null
+    }
+
 
 }

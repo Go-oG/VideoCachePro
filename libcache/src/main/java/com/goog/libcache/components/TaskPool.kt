@@ -1,15 +1,16 @@
 package com.goog.libcache.components
 
-import java.lang.IllegalArgumentException
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 open class TaskPool(val maxThreadCount: Int = 16,
-    val keepAliveTime: Int = 60) {
+    val keepAliveTime: Int = 30) {
     private lateinit var threadPool: ExecutorService
 
     init {
@@ -29,8 +30,9 @@ open class TaskPool(val maxThreadCount: Int = 16,
         if (maxCount < coreCount) {
             maxCount = coreCount
         }
-        threadPool =
-            ThreadPoolExecutor(coreCount, maxCount, keepAliveTime.toLong(), TimeUnit.SECONDS, LinkedBlockingQueue())
+        threadPool = ThreadPoolExecutor(coreCount, maxCount,
+                60L, TimeUnit.SECONDS,
+                SynchronousQueue())
     }
 
     fun submitTask(task: Runnable) {

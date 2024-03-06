@@ -19,7 +19,7 @@ interface RequestHandlerFactory {
     /**
      * 解析给定的Socket请求为LocalRequest,如果无法解析请返回null
      */
-    fun parseSocketRequest(socket: Socket, body: ByteArray): LocalRequest?
+    fun parseSocketRequest(socket: Socket, lines:List<String>,body:ByteArray): LocalRequest?
 
     /**
      *创建一个请求处理者，该请求者必须能处理给定的LocalRequest

@@ -11,7 +11,7 @@ import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.utils.NormalUtil
 import kotlin.jvm.internal.Intrinsics
 
-open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context), SourceInfoProvider {
+open class DefaultSourceInfoProvider(context: Context) : BaseSQLHelper(context,1,"SIDB"), SourceInfoProvider {
 
     override fun onCreate(db: SQLiteDatabase) {
         Intrinsics.checkNotNull(db)

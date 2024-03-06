@@ -3,8 +3,7 @@ package com.goog.libcache.handler
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.components.logger.ProxyLogger
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.handler.http.HttpRequestHandler
 
 /**
@@ -17,15 +16,15 @@ abstract class ManifestRequestHandler(url: Uri, env: ProxyContext) : HttpRequest
     override fun getClientsCount() = 1
 
     override fun addListener(listener: CacheListener) {
-        ProxyLogger.w("${this::class.java.simpleName} not support AddListener")
+        PLogger.w("${this::class.java.simpleName} not support AddListener")
     }
 
     override fun removeListener(listener: CacheListener) {
-        ProxyLogger.w("${this::class.java.simpleName} not support removeListener")
+        PLogger.w("${this::class.java.simpleName} not support removeListener")
     }
 
     override fun clearListener() {
-        ProxyLogger.w("${this::class.java.simpleName} not support clearListener")
+        PLogger.w("${this::class.java.simpleName} not support clearListener")
     }
 
 }

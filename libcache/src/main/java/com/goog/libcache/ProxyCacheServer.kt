@@ -12,27 +12,22 @@ import com.goog.libcache.components.httpclient.DefaultHttpClient
 import com.goog.libcache.components.httpclient.HttpClient
 import com.goog.libcache.components.infoprovider.DefaultSourceInfoProvider
 import com.goog.libcache.components.infoprovider.SourceInfoProvider
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.components.source.DefaultSourceFactory
 import com.goog.libcache.components.source.SourceFactory
-import com.goog.libcache.handler.http.HttpUriParser
-import com.goog.libcache.components.UriParser
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
-import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.server.DefaultProxyCacheServer
 import com.goog.libcache.utils.MB
 import java.io.File
 
 interface ProxyCacheServer {
 
-    fun dispatchRequest(env: ProxyContext, request: LocalRequest)
+    fun getProxyUrl(uri: Uri): Uri {
+        return getProxyUrl(uri, true)
+    }
 
-    fun addCacheListener(cacheListener: CacheListener, uri: Uri?)
-
-    fun removeCacheListener(cacheListener: CacheListener?, uri: Uri?)
-
-    fun clearCacheListener()
+    fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri
 
     fun shutdownClient(uri: Uri)
 
@@ -41,12 +36,6 @@ interface ProxyCacheServer {
     fun shutdown()
 
     fun getClientsCount(): Int
-
-    fun getProxyUrl(uri: Uri): Uri {
-        return getProxyUrl(uri, true)
-    }
-
-    fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri
 
     fun preCacheSource(uri: Uri, preCacheSize: Long?)
 
@@ -59,16 +48,19 @@ interface ProxyCacheServer {
 
     fun isAlive(): Boolean
 
-    fun getProxyContext(): ProxyContext
+    fun getProxyPort(): Int
 
-    fun getProxyPort():Int
+    fun addCacheListener(cacheListener: CacheListener, uri: Uri?)
+
+    fun removeCacheListener(cacheListener: CacheListener?, uri: Uri?)
+
+    fun clearCacheListener()
 
     class Builder {
         var maxReadErrorCount: Int? = null
         var socketMaxConnectCount: Int? = null
         var preCacheSize: Long? = null
 
-        val uriParser: UriParser? = null
         var cacheStrategy: CacheStrategy? = null
         var taskPool: TaskPool? = null
         var httpClient: HttpClient? = null
@@ -87,14 +79,13 @@ interface ProxyCacheServer {
             } else {
                 handlerFactoryList.toList()
             }
-            ProxyLogger.enable = enableLog
+            PLogger.enable = enableLog
 
             val config = ProxyContext(
                     ctx,
                     maxReadErrorCount ?: 2,
-                    socketMaxConnectCount ?: 8,
+                    socketMaxConnectCount ?: 60,
                     preCacheSize ?: (5 * MB),
-                    uriParser ?: HttpUriParser(),
                     cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
                     taskPool ?: TaskPool(),
                     httpClient ?: DefaultHttpClient(),

@@ -26,7 +26,6 @@ class ProxyContext(
     val socketMaxConnectCount: Int,
     val preCacheSize: Long,
 
-    val uriParser: UriParser,
     val cacheStrategy: CacheStrategy,
     val taskPool: TaskPool,
     val httpClient: HttpClient,

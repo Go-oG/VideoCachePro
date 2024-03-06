@@ -2,8 +2,7 @@ package com.goog.libcache.server
 
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.ProxyError
-import com.goog.libcache.utils.HttpUtil
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.utils.IOUtil
 import java.io.IOException
@@ -43,6 +42,7 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
             env.port = port
 
             IgnoreHostProxySelector.install(PROXY_HOST, port)
+
             val startSignal = CountDownLatch(1)
             waitConnectionThread = Thread(ListenerRequestsRunnable(startSignal))
             waitConnectionThread.start()
@@ -57,7 +57,6 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
             throw IllegalStateException("Error starting local proxy server", e)
         }
     }
-
 
     override fun isAlive(): Boolean {
         return livingFlag.get()
@@ -106,12 +105,15 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
     }
 
     private fun processSocket(socket: Socket) {
+        PLogger.i("processSocket() start() $socket")
+        val lines = IOUtil.toLines(socket.getInputStream())
+        val body = IOUtil.toByteArray2(lines)
         try {
-            val byteArray = IOUtil.toByteArray(socket.getInputStream())
-
+            PLogger.i("processSocket() convert $lines")
             for (factory in factoryList) {
-                val localRequest = factory.parseSocketRequest(socket, byteArray) ?: continue
-                ProxyLogger.d("Request to cache proxy:$localRequest")
+                val localRequest = factory.parseSocketRequest(socket, lines, body) ?: continue
+                PLogger.i("processSocket() Factory:${factory::class.java.simpleName}")
+
 //            if (pinger.isPingRequest(localRequest.url)) {
 //                pinger.responseToPing(socket)
 //            } else {
@@ -119,13 +121,13 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
                 //}
                 break
             }
+
         } catch (e: SocketException) {
             context.notifyError(
                 ProxyError(
                     ProxyError.ERROR_PROCESS,
                     "Closing socket… Socket is closed by client",
-                    error = e
-                )
+                        error = e)
             )
         } catch (e: Exception) {
             context.notifyError(
@@ -137,9 +139,10 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
             )
         } finally {
             releaseSocket(socket)
-            ProxyLogger.d("Opened connections: ${getClientsCount()}")
+            PLogger.d("Opened connections: ${getClientsCount()}")
         }
     }
+
 
     private fun releaseSocket(socket: Socket) {
         closeSocketInput(socket)
@@ -153,7 +156,7 @@ class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandle
                 socket.shutdownInput()
             }
         } catch (e: SocketException) {
-            ProxyLogger.d("Releasing input stream… Socket is closed by client.")
+            PLogger.d("Releasing input stream… Socket is closed by client.")
         } catch (e: IOException) {
             context.notifyError(
                 ProxyError(

@@ -1,6 +1,6 @@
 package com.goog.libcache.utils
 
-import com.goog.libcache.components.logger.ProxyLogger
+import com.goog.libcache.components.logger.PLogger
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -33,7 +33,7 @@ object FileUtil {
         }
         modify(file)
         if (file.lastModified() < now) {
-            ProxyLogger.w(
+            PLogger.w(
                 "Last modified date ${Date(file.lastModified())} is not set for file ${file.absolutePath}"
             )
         }

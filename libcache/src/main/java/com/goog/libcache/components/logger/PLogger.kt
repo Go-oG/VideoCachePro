@@ -2,7 +2,7 @@ package com.goog.libcache.components.logger
 
 import android.util.Log
 
-object ProxyLogger {
+object PLogger {
     var enable = true
     private val TAG = "ProxyCachePro"
 
