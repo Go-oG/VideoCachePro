@@ -48,6 +48,7 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
             waitConnectionThread = Thread(ListenerRequestsRunnable(startSignal))
             waitConnectionThread.start()
             startSignal.await()
+
             //  pinger = Pinger(PROXY_HOST, port, config)
             //   LogUtil.i("Proxy cache server started. Is it alive? ${isAlive()}")
         } catch (e: IOException) {
@@ -106,46 +107,28 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
     }
 
     private fun processSocket(socket: Socket) {
+        PLogger.i("$tag start parse raw socket data")
         val pair = readRawRequestData(socket)
-        try {
-            for (factory in factoryList) {
-                try {
-                    val localRequest = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
-                    PLogger.i("$tag processSocket() ${factory::class.java.simpleName}")
-                    dispatchRequest(context, localRequest)
-                    break
-                } catch (ignore: Throwable) { }
-            }
-        } catch (e: SocketException) {
-            context.notifyError(
-                ProxyError(
-                    ProxyError.ERROR_PROCESS,
-                    "Closing socket… Socket is closed by client",
-                        error = e)
-            )
-        } catch (e: Exception) {
-            context.notifyError(ProxyError(
-                    ProxyError.ERROR_PROCESS,
-                    "Error processing request",
-                    error = e
-                )
-            )
-        } finally {
-            releaseSocket(socket)
-            PLogger.d("Opened connections: ${getClientsCount()}")
+        PLogger.i("\r\n$tag raw Socket request:\r\n${String(pair.first)}\r\n   ")
+
+        for (factory in factoryList) {
+            val request = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
+            dispatchRequest(context, request)
+            PLogger.i("$tag ${factory::class.java.simpleName} processSocket end")
+            break
         }
     }
 
     protected open fun readRawRequestData(socket: Socket): Pair<ByteArray, List<String>> {
         //Method 1
-        val array = readDataFromSocket(socket)
-        val lines = IOUtil.linesFromByteArray(array)
-        return Pair(array, lines)
+//        val array = readDataFromSocket(socket)
+//        val lines = IOUtil.linesFromByteArray(array)
+//        return Pair(array, lines)
 
         //Method 2
-//        val lines = IOUtil.toLines(socket.getInputStream())
-//        val body = IOUtil.linesToByteArray(lines)
-//        return Pair(body,lines)
+        val lines = IOUtil.toLines(socket.getInputStream())
+        val body = IOUtil.linesToByteArray(lines)
+        return Pair(body, lines)
     }
 
     private fun readDataFromSocket(socket: Socket): ByteArray {
@@ -164,58 +147,6 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
             bao.write(buff, 0, bytesRead)
         }
         return bao.toByteArray()
-    }
-
-    private fun releaseSocket(socket: Socket) {
-        closeSocketInput(socket)
-        closeSocketOutput(socket)
-        closeSocket(socket)
-    }
-
-    private fun closeSocketInput(socket: Socket) {
-        try {
-            if (!socket.isInputShutdown) {
-                socket.shutdownInput()
-            }
-        } catch (e: SocketException) {
-            PLogger.d("Releasing input stream… Socket is closed by client.")
-        } catch (e: IOException) {
-            context.notifyError(
-                ProxyError(
-                    ProxyError.ERROR_CLOSE_SOCKET,
-                    "Error closing socket input stream",
-                    error = e
-                )
-            )
-        }
-    }
-
-    private fun closeSocketOutput(socket: Socket) {
-        try {
-            if (!socket.isOutputShutdown) {
-                socket.shutdownOutput()
-            }
-        } catch (e: IOException) {
-            val s =
-                "Failed to close socket on proxy side: {}. It seems client have already closed connection"
-            context.notifyError(ProxyError(ProxyError.ERROR_CLOSE_SOCKET, s, error = e))
-        }
-    }
-
-    private fun closeSocket(socket: Socket) {
-        try {
-            if (!socket.isClosed) {
-                socket.close()
-            }
-        } catch (e: IOException) {
-            context.notifyError(
-                ProxyError(
-                    ProxyError.ERROR_CLOSE_SOCKET,
-                    "Error closing socket",
-                    error = e
-                )
-            )
-        }
     }
 
     ///用于监听本地客户端连接

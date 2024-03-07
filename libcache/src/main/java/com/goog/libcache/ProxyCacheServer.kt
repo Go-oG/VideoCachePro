@@ -94,6 +94,7 @@ interface ProxyCacheServer {
             val factoryList = if (handlerFactoryList.isEmpty()) {
                 listOf(HttpRequestHandlerFactory())
             } else {
+                handlerFactoryList.add(HttpRequestHandlerFactory())
                 handlerFactoryList.toList()
             }
             PLogger.enable = enableLog
@@ -114,10 +115,8 @@ interface ProxyCacheServer {
             return DefaultProxyCacheServer(config, factoryList)
         }
 
-        ///后添加的在最前面
         fun addHandlerFactory(factory: RequestHandlerFactory): Builder {
-            handlerFactoryList.remove(factory)
-            handlerFactoryList.add(0, factory)
+            handlerFactoryList.add(factory)
             return this
         }
 

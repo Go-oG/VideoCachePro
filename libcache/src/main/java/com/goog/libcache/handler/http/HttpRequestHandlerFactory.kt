@@ -19,6 +19,7 @@ import java.net.Socket
 import java.util.regex.Pattern
 
 open class HttpRequestHandlerFactory : RequestHandlerFactory {
+    protected val tag = this::class.java.simpleName
     private val rangePattern = Pattern.compile("bytes=(\\d+)-(\\d*)")
 
     protected val uriParser = HttpUriParser()

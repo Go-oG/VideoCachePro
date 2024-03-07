@@ -47,25 +47,37 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         }
     }
 
-    open fun read(out: OutputStream, range: Range<Long>) {
+    open fun read(out: OutputStream, range: Range<Long>): Long {
         loadSegmentSourceAsyncIfNeed(range)
-        var readOffset = range.lowerClose()
+
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var readBytes: Int
-        while (true) {
-            readBytes = read(readOffset, buffer, buffer.size)
-            if (readBytes == -1) {
+
+        var totalLen = range.upperClose() - range.lowerClose() + 1
+        PLogger.i("$tag read() range:$range total:$totalLen")
+
+        var readOffset = range.lowerClose()
+
+        while (!isStopped() && totalLen > 0) {
+            val len = read(readOffset, buffer, buffer.size)
+            if (len == -1) {
                 break
             }
-            out.write(buffer, 0, readBytes)
-            readOffset += readBytes.toLong()
-            out.flush()
+            out.write(buffer, 0, len)
+
+            readOffset += len
+            totalLen -= len
         }
-        out.flush()
+        return readOffset - range.lowerClose()
     }
 
     protected open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
-        while (!stoppedFlag.get() && !cache.hasRange(readOffset, readOffset + length - 1)) {
+        var e = readOffset + length
+        if (e >= source.length()) {
+            e = source.length()
+        }
+        e -= 1
+
+        while (!stoppedFlag.get() && !cache.hasRange(readOffset, e)) {
             waitCacheDataAvailable()
             checkReadSourceErrorsCount()
         }
@@ -88,6 +100,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             notifyNewCacheDataAvailable()
             return
         }
+
         PLogger.i("loadSegmentSourceAsyncIfNeed() load Source $range")
 
         val tmpRange = RangeSet()
@@ -96,8 +109,12 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         for (item in pendingRangeSet.getRanges()) {
             tmpRange.removeRange(item)
         }
+        val ranges = tmpRange.getRanges()
+        if (ranges.isEmpty()) {
+            return
+        }
 
-        for (item in tmpRange.getRanges()) {
+        for (item in ranges) {
             val s = item.lowerClose()
             val e = item.upperClose()
             if (e < s) {
@@ -140,25 +157,25 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     //异步读取资源
     @Synchronized
     private fun readSourceAsync(range: Range<Long>) {
-        if (cache.isCompleted() || stoppedFlag.get()) {
+        if (cache.hasRange(range) || stoppedFlag.get()) {
             notifyNewCacheDataAvailable()
             return
         }
+
         val s = range.lowerClose()
         var e = range.upperClose()
         if (e <s) {
             e = -1
         }
-
         var writeOffset = s
 
         try {
             source.open(s, e)
             val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
             var readBytes: Int
-            while (true) {
+            while (!isStopped()) {
                 readBytes = source.read(buffer)
-                if (readBytes == -1 || isStopped()) {
+                if (readBytes == -1) {
                     break
                 }
                 cache.write(writeOffset, buffer, 0, readBytes)
@@ -214,7 +231,6 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
     protected open fun onCachePercentChanged(percent: Float) {
 
     }
-
 
     protected open fun tryComplete() {
         synchronized(stopLock) {

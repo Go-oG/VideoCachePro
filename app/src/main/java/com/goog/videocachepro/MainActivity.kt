@@ -4,15 +4,21 @@ import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.view.View
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.components.logger.PLogger
 import com.goog.libcache.utils.MB
 import com.goog.libdash.DashRequestFactory
-import com.goog.libm3u8.M3U8RequestFactory
+import com.goog.libhls.HLSRequestFactory
+import okhttp3.OkHttpClient
 
 class MainActivity : AppCompatActivity() {
 
@@ -44,8 +50,23 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var player: Player
 
+    @OptIn(UnstableApi::class)
     private fun initPlayer() {
-        player = ExoPlayer.Builder(this).build()
+        val client = OkHttpClient.Builder()
+         //   .retryOnConnectionFailure(true)
+            .build()
+
+        val factory = OkHttpDataSource.Factory(client)
+        player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
+            .build()
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                super.onMediaItemTransition(mediaItem, reason)
+                PLogger.i("onMediaItemTransition() ${mediaItem?.localConfiguration?.uri}.")
+            }
+        })
+
         findViewById<PlayerView>(R.id.playerView).player = player
     }
 
@@ -54,8 +75,8 @@ class MainActivity : AppCompatActivity() {
     private fun initProxy() {
         ProxyCacheServer.init(applicationContext)
         proxyCacheServer = ProxyCacheServer.Builder()
+            .addHandlerFactory(HLSRequestFactory())
             .addHandlerFactory(DashRequestFactory())
-            .addHandlerFactory(M3U8RequestFactory())
             .build()
     }
 

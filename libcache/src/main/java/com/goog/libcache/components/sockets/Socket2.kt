@@ -1,5 +1,6 @@
 package com.goog.libcache.components.sockets
 
+import com.goog.libcache.components.logger.PLogger
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -191,4 +192,49 @@ class Socket2(private val socket: Socket?) : Closeable {
 
     val isEmptySocket: Boolean
         get() = socket == null
+
+
+    fun release() {
+        if (socket == null) {
+            return
+        }
+        closeSocketInput(socket)
+        closeSocketOutput(socket)
+        closeSocket(socket)
+    }
+
+    private fun closeSocketInput(socket: Socket) {
+        try {
+            if (!socket.isInputShutdown) {
+                socket.shutdownInput()
+            }
+        } catch (e: SocketException) {
+            PLogger.d("Releasing input stream… Socket is closed by client.")
+        } catch (e: IOException) {
+            e.printStackTrace()
+            PLogger.i("Error closing socket input stream")
+        }
+    }
+
+    private fun closeSocketOutput(socket: Socket) {
+        try {
+            if (!socket.isOutputShutdown) {
+                socket.shutdownOutput()
+            }
+        } catch (e: IOException) {
+            e.printStackTrace()
+            PLogger.i("Failed to close socket on proxy side: It seems client have already closed connection")
+        }
+    }
+
+    private fun closeSocket(socket: Socket) {
+        try {
+            if (!socket.isClosed) {
+                socket.close()
+            }
+        } catch (e: IOException) {
+            e.printStackTrace()
+            PLogger.i("Error closing socket")
+        }
+    }
 }

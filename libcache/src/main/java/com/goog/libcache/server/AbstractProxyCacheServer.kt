@@ -15,7 +15,6 @@ import com.goog.libcache.components.sockets.Socket2
 import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.utils.toType
-import com.google.common.collect.Range
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
@@ -31,47 +30,55 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
     private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
 
     fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
-        PLogger.i("$tag dispatchRequest() $request")
+        PLogger.i("$tag dispatchRequest() start $request")
         val processor = processorMap[request.uri]
         if (processor != null) {
+            PLogger.i("${processor::class.java.simpleName} processRequest()")
             processor.processRequest(request)
             return
         }
+
         for (factory in factoryList) {
-            val handler = factory.createRequestHandler(env, request)
-            if (handler != null && !handler.isOnceProcessor()) {
+            val handler = factory.createRequestHandler(env, request) ?: continue
+            PLogger.i("$request By ${factory::class.java.simpleName} handle")
+            if (!handler.isOnceProcessor()) {
                 processorMap[request.uri] = handler
             }
-            if (handler != null) {
-                handler.processRequest(request)
-                return
-            }
+            PLogger.i("${handler::class.java.simpleName} processRequest()")
+            handler.processRequest(request)
+            return
         }
+
+        request.releaseSocket()
         throw NullPointerException("can not find RequestHandler")
     }
 
     override fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri {
         PLogger.i("$tag getProxyUrl() $uri $allowUseCached")
-        if (allowUseCached && isCached(uri)) {
-            val cacheFile = getCacheFile(uri)
-            touchFileSafely(cacheFile)
-            val fileUri = FileProvider.fileToUri2(context.context, cacheFile)
-            if (fileUri != null) {
-                return fileUri
-            }
-        }
         val port = getProxyPort()
-        if (isAlive() && port > 0) {
-            for (factory in factoryList) {
-                val proxyUri = factory.obtainProxyUrl(uri, port)
-                if (proxyUri != null) {
-                    return proxyUri
-                }
-            }
-            PLogger.w("$tag un support current uri $uri")
+        if (!isAlive() || port <= 0) {
+            PLogger.w("$tag Server not alive，return origin url")
             return uri
         }
-        PLogger.w("$tag Server not alive，return origin url")
+
+//        if (allowUseCached && isCached(uri)) {
+//            val cacheFile = getCacheFile(uri)
+//            touchFileSafely(cacheFile)
+//            val fileUri = FileProvider.fileToUri2(context.context, cacheFile)
+//            if (fileUri != null) {
+//                return fileUri
+//            }
+//        }
+
+        for (factory in factoryList) {
+            val proxyUri = factory.obtainProxyUrl(uri, port)
+            if (proxyUri != null) {
+                return proxyUri
+            }
+        }
+
+        PLogger.w("$tag Server not support url，return origin url")
+
         return uri
     }
 

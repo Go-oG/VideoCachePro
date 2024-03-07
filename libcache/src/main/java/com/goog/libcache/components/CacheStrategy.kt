@@ -26,8 +26,8 @@ open class CacheStrategy(
      * 判断当前资源是否允许缓存
      * @return true 允许缓存
      */
-    fun allowCache(source: SourceInfo): Boolean {
-        if (source.length > 0 && ignoreSize > 0 && source.length <= ignoreSize) {
+    open fun allowCache(source: SourceInfo): Boolean {
+        if (source.length > 0 && ignoreSize > 0 && source.length < ignoreSize) {
             return false
         }
         if (maxCacheCount > 0 && getCachedCompletedFiles().size >= maxCacheCount) {
@@ -49,30 +49,30 @@ open class CacheStrategy(
      * 返回每次获取资源片段的最大长度
      * @return 单位 byte
      */
-    fun getSegmentMaxSize(source: SourceInfo): Long {
+    open fun getSegmentMaxSize(source: SourceInfo): Long {
         return 20 * MB
     }
 
     /**
      * 生成缓存文件的名字
      */
-    fun generateFileName(url: Uri): String {
-        val extension = getExtension(url)
-        val name = NormalUtil.computeMD5(url.toString())
+    open fun generateFileName(uri: Uri): String {
+        val extension = getExtension(uri)
+        val name = NormalUtil.computeMD5(uri.toString())
         return if (TextUtils.isEmpty(extension)) name else "$name.$extension"
     }
 
     /**
      * 生成最终的缓存文件
      */
-    fun generateCacheFile(url: Uri): File {
+    open fun generateCacheFile(url: Uri): File {
         return File(cacheRoot, generateFileName(url))
     }
 
     /**
      * 获取已经缓存完成的文件
      */
-    fun getCachedCompletedFiles(): List<File> {
+    open fun getCachedCompletedFiles(): List<File> {
         val resultList = mutableListOf<File>()
         val files = cacheRoot.listFiles()
         files?.let {
@@ -86,7 +86,7 @@ open class CacheStrategy(
         return resultList
     }
 
-    fun touchFile(file: File) {
+    open fun touchFile(file: File) {
         workerThread.submit {
             FileUtil.setLastModifiedNow(file)
             val files = FileUtil.getLruListFiles(cacheRoot)
@@ -94,7 +94,7 @@ open class CacheStrategy(
         }
     }
 
-    protected fun trim(files: List<File>) {
+    protected open fun trim(files: List<File>) {
 //        var totalSize = countTotalSize(files)
 //        var totalCount = files.size
 //        for (file in files) {
@@ -123,7 +123,7 @@ open class CacheStrategy(
         if (dotIndex == -1) {
             return ""
         }
-        return path.substring(0, dotIndex)
+        return path.substring(dotIndex + 1)
     }
 
     private fun countTotalSize(files: List<File>): Long {

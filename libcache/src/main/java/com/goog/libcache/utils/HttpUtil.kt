@@ -2,7 +2,6 @@ package com.goog.libcache.utils
 
 import java.lang.IllegalArgumentException
 import java.lang.StringBuilder
-import java.util.regex.Pattern
 import kotlin.random.Random
 
 object HttpUtil {
@@ -30,7 +29,6 @@ object HttpUtil {
         if (start < 0) {
             throw IllegalArgumentException("start must >=0")
         }
-
         val builder = StringBuilder()
 
         var pair = true
@@ -45,18 +43,19 @@ object HttpUtil {
             builder.append("Content-Type: $mime\r\n")
         }
         builder.append("Accept-Ranges: bytes\r\n")
-        builder.append("Connection: keep-alive\r\n")
-
-        if (end > start) {
+        if (end >= start) {
             var ee = end
             if (total in 1..ee) {
                 ee = total - 1
             }
-            val length = ee - start + 1
-            if(pair){
-                builder.append("Content-Length: ").append(length).append("\r\n")
+            var len = ee - start + 1
+
+            if (ee == total - 1) {
+                ee = total
+                len = ee - start
             }
 
+            builder.append("Content-Length: ").append(len).append("\r\n")
             if (pair) {
                 if (total > 0) {
                     builder.append("Content-Range: bytes ").append("$start-$ee/$total\r\n")
@@ -65,6 +64,8 @@ object HttpUtil {
                 }
             }
         }
+
+
 
         builder.append("\r\n")
         return builder.toString()

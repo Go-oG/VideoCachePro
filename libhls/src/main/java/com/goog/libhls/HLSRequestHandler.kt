@@ -1,4 +1,4 @@
-package com.goog.libm3u8
+package com.goog.libhls
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
@@ -8,6 +8,9 @@ import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.components.request.LocalRequest
 import com.goog.libcache.handler.http.HttpUriParser
 import com.goog.libcache.utils.HttpUtil
+import com.goog.libcache.utils.IOUtil
+import com.google.common.base.Splitter
+import com.google.common.io.Files
 
 import io.lindstrom.m3u8.model.MasterPlaylist
 import io.lindstrom.m3u8.model.MediaPlaylist
@@ -16,52 +19,119 @@ import io.lindstrom.m3u8.model.Variant
 import io.lindstrom.m3u8.parser.MasterPlaylistParser
 import io.lindstrom.m3u8.parser.MediaPlaylistParser
 import io.lindstrom.m3u8.parser.ParsingMode
+import java.io.File
+import java.io.StringReader
+import java.lang.StringBuilder
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
-///用于处理m3u8索引列表内容(不能处理TS片段)
-class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(uri, env) {
-    private val m3u8TypeSet =
-        setOf(
-            "application/vnd.apple.mpegurl",
-            "application/x-mpegURL",
-            "application/x-mpegurl",
-            "audio.mpegurl"
-        )
+///只适用于处理HLS清单文件索引列表内容(不能处理TS片段)
+class HLSRequestHandler(uri: Uri, env: ProxyContext,
+    val cacheManifest: Boolean,
+    val expiredInterval: Long
+) : ManifestRequestHandler(uri, env) {
+    companion object {
+        private const val HLS_MIME = "application/x-mpegURL"
+
+        private val HLS_TYPE_SET = setOf(
+                "application/vnd.apple.mpegurl",
+                "application/x-mpegURL",
+                "application/x-mpegurl",
+                "audio.mpegurl")
+    }
+
+    private val uriParser = HttpUriParser()
 
     override fun processRequest(request: LocalRequest): Boolean {
-        if (request !is M3U8LocalRequest) {
+        val result = processRequestInner(request)
+        finishProcessRequest(request)
+        return result
+    }
+
+    private fun processRequestInner(request: LocalRequest): Boolean {
+        if (request !is HLSLocalRequest) {
             return false
         }
-        PLogger.i("$tag processRequest() 开始处理HLS清单文件")
-        val header = context.obtainHeader(request.uri)
-        val response = context.httpClient.getRequest(request.uri, null, header)
-        if (response.code >= 400) {
+        val manifest = loadManifest(request.uri)
+        if (manifest.isEmpty()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        val content = response.lines()
-        if (content.isEmpty()) {
+        val pair = convertRawData(request.uri, context.port, manifest)
+        val content = pair.second
+        if (content.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        var result = convertMediaPlayListContentUrl(request.uri, context.port, content)
-        if (result.isBlank()) {
-            result = convertMasterPlaylistContentUrl(request.uri, context.port, content)
-        }
-        if (result.isBlank()) {
-            request.response(HttpUtil.build404Response().toByteArray(), true)
-            return true
-        }
+        val length = content.toByteArray().size
+        val he = HttpUtil.buildResponseHeader(0, length.toLong() - 1, length.toLong(), HLS_MIME)
 
-        val length = result.toByteArray().size
-        val he = HttpUtil.buildResponseHeader(0, length.toLong() - 1, length.toLong(), response.mime)
-        val tt="$he$result\n"
-        request.response(tt.toByteArray(), true)
-
+        val resContent = "$he$content"
+        request.response(resContent.toByteArray(), true)
         return true
     }
 
-    fun convertMasterPlaylistContentUrl(
+    private fun loadManifest(uri: Uri): List<String> {
+        if (!cacheManifest) {
+            return loadManifestFromUri(uri)
+        }
+        var info = HLSCacheHelper.query(uri)
+        if (info != null) {
+            val file = File(info.cachePath)
+            if (file.exists() && file.isFile) {
+                val lastTime = file.lastModified()
+                if (expiredInterval <= 0 || (lastTime > 0 && (System.currentTimeMillis() - lastTime) <= expiredInterval)) {
+                    val lines = Files.readLines(file, StandardCharsets.UTF_8)
+                    if (lines.isNotEmpty()) {
+                        val first = lines.first()
+                        if (first.startsWith("#EXTM3U")) {
+                            PLogger.i("$tag use cache manifest data")
+                            return lines
+                        }
+                    }
+                }
+                file.delete()
+            }
+            HLSCacheHelper.delete(uri)
+        }
+
+        val rawManifest = loadManifestFromUri(uri)
+        if (rawManifest.isEmpty()) {
+            return rawManifest
+        }
+
+        val lastLine = rawManifest.last()
+        if (lastLine.startsWith("#EXT-X-ENDLIST")) {
+            val file = context.obtainCachedFile(uri)
+            Files.write(IOUtil.linesToByteArray(rawManifest), file)
+            info = HLSCacheInfo(uri, "", file.absolutePath, System.currentTimeMillis())
+            HLSCacheHelper.insert(info)
+        }
+        return rawManifest
+    }
+
+    private fun loadManifestFromUri(uri: Uri): List<String> {
+        val header = context.obtainHeader(uri)
+        val response = context.httpClient.getRequest(uri, null, header)
+        if (response.code >= 400) {
+            return listOf()
+        }
+        return response.lines()
+    }
+
+    private fun convertRawData(rawRequestUrl: Uri,
+        localPort: Int,
+        lines: List<String>): Pair<Boolean, String> {
+        var result = convertMediaPlayList(rawRequestUrl, localPort, lines)
+        var mediaPlaylist = true
+        if (result.isBlank()) {
+            result = convertMasterPlaylist(rawRequestUrl, localPort, lines)
+            mediaPlaylist = false
+        }
+        return Pair(mediaPlaylist, result)
+    }
+
+    private fun convertMasterPlaylist(
         rawRequestUrl: Uri,
         localPort: Int,
         lines: List<String>): String {
@@ -87,7 +157,7 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
         return ""
     }
 
-    fun convertMediaPlayListContentUrl(
+    private fun convertMediaPlayList(
         rawRequestUrl: Uri,
         localPort: Int,
         lines: List<String>): String {
@@ -111,8 +181,6 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
         }
         return ""
     }
-
-    private val uriParser = HttpUriParser()
 
     private fun appendUrl(url: String, originUri: Uri, localPort: Int): String {
         var rawUrl = url
@@ -144,7 +212,7 @@ class M3U8RequestHandler(uri: Uri, env: ProxyContext) : ManifestRequestHandler(u
 
     private fun isM3u8Request2(info: SourceInfo): Boolean {
         val contentType = info.mime
-        return m3u8TypeSet.contains(contentType.lowercase(Locale.ROOT))
+        return HLS_TYPE_SET.contains(contentType.lowercase(Locale.ROOT))
     }
 
 }

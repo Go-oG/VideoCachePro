@@ -68,17 +68,12 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
 
     @Synchronized
     override fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int) {
-        try {
-            if (isCompleted()) {
+        if (isCompleted()) {
                 throw CacheException("Error append cache: cache file $file is completed!")
             }
-            dataFile.seek(writeOffset)
-            dataFile.write(buffer, offset, length)
-            rangeInfo.addClosedOpen(writeOffset, writeOffset + length.toLong())
-        } catch (e: IOException) {
-            e.printStackTrace()
-            throw CacheException(e)
-        }
+        dataFile.seek(writeOffset)
+        dataFile.write(buffer, offset, length)
+        rangeInfo.addClosedOpen(writeOffset, writeOffset + length.toLong())
     }
 
     override fun flush() {
@@ -86,7 +81,7 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
     }
 
     override fun hasRange(range: Range<Long>): Boolean {
-        return rangeInfo.containsRange(range)
+        return hasRange(range.lowerClose(),range.upperClose())
     }
 
     override fun hasRange(startClose: Long, endClose: Long): Boolean {

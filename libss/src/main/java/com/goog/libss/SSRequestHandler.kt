@@ -1,4 +1,4 @@
-package com.goog.libsmoothstream
+package com.goog.libss
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext

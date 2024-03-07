@@ -30,24 +30,28 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         if (request !is HttpLocalRequest) {
             return false
         }
-//        if (request.type != RequestType.HTTP) {
-//            return false
-//        }
         PLogger.i("$tag Process Request() 调整前:$request\n")
         createCacheSourceIfNeed()
         clientsCount.incrementAndGet()
         try {
             val adjustRange = adjustRange(request.range)
-            val out: OutputStream = BufferedOutputStream(request.socket.getOutputStream())
+            val out = request.socket.getOutputStream()
             if (canUseCache(request, adjustRange)) {
                 responseByCacheSource(out, adjustRange)
             } else {
                 responseByOriginServer(out, adjustRange)
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
         } finally {
-            finishProcessRequest()
+            finishProcessRequest(request)
         }
         return true
+    }
+
+    @Synchronized
+    protected open fun finishProcessRequest(request: LocalRequest) {
+        onFinishProcessRequest(request)
     }
 
     protected open fun adjustRange(range: CloseRange): Range<Long> {
@@ -72,9 +76,10 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
     protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
-        PLogger.i("$tag responseByCacheSource()\n调整后:$range\n响应头:$responseHeaders\n\n")
-        val processor = cacheSource!!
-        processor.read(out, range)
+        PLogger.i("$tag responseByCacheSource() 调整后:$range\n响应头:$responseHeaders\n\n ")
+        val total = cacheSource!!.read(out, range)
+        PLogger.i("$tag cacheSource.read() Complete $total")
+
         out.flush()
     }
 
@@ -125,18 +130,9 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         cacheSource = null
     }
 
-    override fun isOnceProcessor() = false
-
-    override fun getClientsCount(): Int {
-        return clientsCount.get()
-    }
-
-    @Synchronized
-    private fun finishProcessRequest() {
-        if (clientsCount.decrementAndGet() <= 0) {
-            cacheSource?.shutdown()
-            cacheSource = null
-        }
+    protected open fun onFinishProcessRequest(request: LocalRequest) {
+        request.socket.getOutputStream().flush()
+        request.releaseSocket()
     }
 
     //判断是否能够使用
@@ -153,13 +149,20 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
     }
 
     protected fun newResponseHeaders(range: Range<Long>): String {
-        if (range.lowerEndpoint() !in 0..range.upperEndpoint()) {
+        if (range.lowerClose() !in 0..range.upperClose()) {
             throw IllegalStateException()
         }
         val processor = cacheSource!!
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
-        return HttpUtil.buildResponseHeader(range.lowerEndpoint(), range.upperEndpoint(), totalLength, mime)
+
+        return HttpUtil.buildResponseHeader(range.lowerClose(), range.upperClose(), totalLength, mime)
+    }
+
+    override fun isOnceProcessor() = false
+
+    override fun getClientsCount(): Int {
+        return clientsCount.get()
     }
 
 }
