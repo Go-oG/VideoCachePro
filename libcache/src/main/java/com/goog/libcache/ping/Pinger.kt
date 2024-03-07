@@ -42,7 +42,12 @@ class Pinger(val host: String, val port: Int, val context: ProxyContext) {
             attempts++
             timeout *= 2
         }
-        val error = String.format("Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s", attempts, timeout / 2, defaultProxies)
+        val error = String.format(
+            "Error pinging server (attempts: %d, max timeout: %d).Default proxies are: %s",
+            attempts,
+            timeout / 2,
+            defaultProxies
+        )
         PLogger.e(error, CacheException(error))
         return false
     }
@@ -59,9 +64,9 @@ class Pinger(val host: String, val port: Int, val context: ProxyContext) {
         val source = context.obtainSource(Uri.parse(pingUrl))
         return try {
             val expectedResponse = PING_RESPONSE.toByteArray()
-            source.open(0,-1)
+            val seg = source.open(0, -1)
             val response = ByteArray(expectedResponse.size)
-            source.read(response)
+            seg.read(response)
             val pingOk = expectedResponse.contentEquals(response)
             PLogger.i("Ping response: `" + String(response) + "`, pinged? " + pingOk)
             pingOk

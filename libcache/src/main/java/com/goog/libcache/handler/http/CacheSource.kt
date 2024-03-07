@@ -12,32 +12,33 @@ import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.isClosed
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
+import com.google.common.collect.Collections2
 import com.google.common.collect.Range
+import com.google.common.collect.Sets
 import java.io.OutputStream
+import java.util.Collections
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 ///边读边写的核心实现
-abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: Source) {
+abstract class CacheSource(val context: ProxyContext, val cache: Cache, val source: Source) {
     protected val tag: String = this::class.java.simpleName
     protected val wc = Object()
-
     protected val stopLock = Object()
-
     protected val readSourceErrorsCount: AtomicInteger = AtomicInteger()
-
     protected val stoppedFlag = AtomicBoolean(false)
-
     protected val cachedLen = AtomicLong(0)
-
     protected var mCacheListener: CacheListener? = null
-
-    @Volatile
-    private var sourceReaderThread: Thread? = null
 
     ///存储当前已经缓存了和即将缓存的范围
     private val pendingRangeSet: RangeSet = RangeSet()
+
+    private val threadSet = Collections.newSetFromMap(ConcurrentHashMap<Future<Boolean>, Boolean>())
 
     init {
         for (item in cache.getCachedRanges()) {
@@ -122,9 +123,8 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             }
             PLogger.i("loadSegmentSourceAsyncIfNeed() submit task $item adjust:$s..${e}")
             pendingRangeSet.addClosed(s, e)
-            env.taskPool.submitTask {
-                readSourceAsync(Range.closed(s, e))
-            }
+            val task = ReadThread(Range.closed(s, e))
+            threadSet.add(context.taskPool.submitTask(task))
         }
     }
 
@@ -134,9 +134,10 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             PLogger.d("Shutdown proxy for $source")
             try {
                 stoppedFlag.set(true)
-                if (sourceReaderThread != null) {
-                    sourceReaderThread!!.interrupt()
+                for (item in threadSet) {
+                    item.cancel(true)
                 }
+                threadSet.clear()
                 cache.close()
             } catch (e: CacheException) {
                 onError(e)
@@ -147,20 +148,18 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     protected open fun checkReadSourceErrorsCount() {
         val errorsCount = readSourceErrorsCount.get()
-        if (errorsCount >= env.maxReadErrorCount) {
+        if (errorsCount >= context.maxReadErrorCount) {
             readSourceErrorsCount.set(0)
             throw CacheException("Error reading source $errorsCount times")
         }
     }
 
     //异步读取资源
-    @Synchronized
     private fun readSourceAsync(range: Range<Long>) {
         if (cache.hasRange(range) || stoppedFlag.get()) {
             notifyNewCacheDataAvailable()
             return
         }
-
         val s = range.lowerClose()
         var e = range.upperClose()
         if (e < s) {
@@ -169,11 +168,11 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
         var writeOffset = s
 
         try {
-            source.open(s, e)
+            val segment = source.open(s, e)
             val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
             var readBytes: Int
-            while (!isStopped()) {
-                readBytes = source.read(buffer)
+            while (!isStopped() && !Thread.currentThread().isInterrupted) {
+                readBytes = segment.read(buffer)
                 if (readBytes == -1) {
                     break
                 }
@@ -261,6 +260,18 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
     open fun removeCacheListener() {
         this.mCacheListener = null
+    }
+
+
+    private inner class ReadThread(private val range: Range<Long>) : Callable<Boolean> {
+
+        private var cancelFlag = false
+
+        override fun call(): Boolean {
+            readSourceAsync(range)
+            return true
+        }
+
     }
 
 }

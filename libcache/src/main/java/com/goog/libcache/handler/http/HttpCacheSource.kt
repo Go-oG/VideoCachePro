@@ -5,8 +5,8 @@ import com.goog.libcache.components.cache.Cache
 import com.goog.libcache.components.source.Source
 import com.goog.libcache.listeners.CacheListener
 
-open class HttpCacheSource(config: ProxyContext, cacheImpl: Cache, sourceImpl: Source) :
-    CacheSource(config, cacheImpl, sourceImpl) {
+open class HttpCacheSource(config: ProxyContext, cacheImpl: Cache, source: Source) :
+    CacheSource(config, cacheImpl, source) {
 
     private var mListener: CacheListener? = null
 

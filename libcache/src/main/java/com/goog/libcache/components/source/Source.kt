@@ -7,9 +7,7 @@ import com.goog.libcache.model.SourceInfo
 abstract class Source(val uri: Uri,val context: ProxyContext) {
     protected val tag: String = this::class.java.simpleName
 
-    abstract fun open(start: Long, end: Long)
-
-    abstract fun read(buffer: ByteArray): Int
+    abstract fun open(start: Long, end: Long):SourceSegment
 
     abstract fun close()
 

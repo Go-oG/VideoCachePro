@@ -91,11 +91,11 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         val urlSource = context.obtainSource(uri)
 
         try {
-            urlSource.open(range.lowerClose(), range.upperClose())
+            val segment = urlSource.open(range.lowerClose(), range.upperClose())
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var readBytes: Int
             while (true) {
-                readBytes = urlSource.read(buffer)
+                readBytes = segment.read(buffer)
                 if (readBytes == -1) {
                     break
                 }
