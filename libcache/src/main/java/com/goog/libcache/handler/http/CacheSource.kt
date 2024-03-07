@@ -63,7 +63,6 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
                 break
             }
             out.write(buffer, 0, len)
-
             readOffset += len
             totalLen -= len
         }
@@ -82,19 +81,19 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
             checkReadSourceErrorsCount()
         }
         val read = cache.read(readOffset, buffer, length)
-        if (cache.isCompleted() && cachedLen.get() != source.length()) {
-            if (cachedLen.get() < source.length()) {
-                cachedLen.set(source.length())
-                onCachePercentChanged(1f)
-            }
+        if (cache.isCompleted() && cachedLen.get() < source.length()) {
+            cachedLen.set(source.length())
+            onCachePercentChanged(1f)
         }
         return read
     }
 
     @Synchronized
     private fun loadSegmentSourceAsyncIfNeed(requestRange: Range<Long>) {
-        val range = if (requestRange.isClosed()) requestRange else Range.closed(requestRange.lowerClose(),
-                requestRange.upperClose())
+        val range = if (requestRange.isClosed()) requestRange else Range.closed(
+            requestRange.lowerClose(),
+            requestRange.upperClose()
+        )
         if (pendingRangeSet.contains(range)) {
             PLogger.i("loadSegmentSourceAsyncIfNeed()${range} already exists")
             notifyNewCacheDataAvailable()
@@ -164,7 +163,7 @@ abstract class CacheSource(val env: ProxyContext, val cache: Cache, val source: 
 
         val s = range.lowerClose()
         var e = range.upperClose()
-        if (e <s) {
+        if (e < s) {
             e = -1
         }
         var writeOffset = s

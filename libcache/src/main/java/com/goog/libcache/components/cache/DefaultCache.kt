@@ -50,27 +50,21 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
                 "Error reading %d bytes from file[%d bytes] to buffer[%d bytes] ${rangeInfo.getRanges()}"
             throw CacheException(String.format(format, length, readOffset, buffer.size))
         }
+        dataFile.seek(readOffset)
+
         val end = range.upperClose()
-        try {
-            return if (end < readOffset + length-1) {
-                dataFile.seek(readOffset)
-                dataFile.read(buffer, 0, (end - readOffset).toInt())
-            } else {
-                dataFile.seek(readOffset)
-                return dataFile.read(buffer, 0, length)
-            }
-        } catch (e: Exception) {
-            val format =
-                "Error reading %d bytes from file[%d bytes] to buffer[%d bytes]"
-            throw CacheException(String.format(format, length, readOffset, buffer.size))
+        val sub = end - readOffset + 1
+        if (sub >= length) {
+            return dataFile.read(buffer, 0, length)
         }
+        return dataFile.read(buffer, 0, sub.toInt())
     }
 
     @Synchronized
     override fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int) {
         if (isCompleted()) {
-                throw CacheException("Error append cache: cache file $file is completed!")
-            }
+            throw CacheException("Error append cache: cache file $file is completed!")
+        }
         dataFile.seek(writeOffset)
         dataFile.write(buffer, offset, length)
         rangeInfo.addClosedOpen(writeOffset, writeOffset + length.toLong())
@@ -81,7 +75,7 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
     }
 
     override fun hasRange(range: Range<Long>): Boolean {
-        return hasRange(range.lowerClose(),range.upperClose())
+        return hasRange(range.lowerClose(), range.upperClose())
     }
 
     override fun hasRange(startClose: Long, endClose: Long): Boolean {
@@ -169,7 +163,6 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         }
     }
 
-    @Synchronized
     override fun isCompleted(): Boolean {
         return !isTempFile(file)
     }
