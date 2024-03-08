@@ -8,6 +8,9 @@ import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.utils.HttpUtil
 
 class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler(uri, context) {
+    companion object {
+        private val DASH_MIME = "application/dash+xml"
+    }
 
     override fun processRequest(request: LocalRequest): Boolean {
         if (request !is DashLocalRequest) {
@@ -32,10 +35,11 @@ class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandl
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        val length = content.toByteArray().size.toLong()
-        val hed = HttpUtil.buildResponseHeader(0, length, length, response.mime)
-        request.response(hed.byteInputStream(), false)
-        request.response(content.byteInputStream(), true)
+
+        val length = content.toByteArray().size
+        val he = HttpUtil.buildResponseHeader(0, length.toLong() - 1, length.toLong(), DASH_MIME)
+        val resContent = "$he$content"
+        request.response(resContent.toByteArray(), true)
         return true
     }
 

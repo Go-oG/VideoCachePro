@@ -10,6 +10,7 @@ import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.ByteArrayInputStream
 import java.io.StringWriter
+import java.lang.IllegalArgumentException
 
 object DashParser {
     private var xmlParserFactory: XmlPullParserFactory = try {
@@ -18,17 +19,13 @@ object DashParser {
         throw RuntimeException("Couldn't create XmlPullParserFactory instance", e)
     }
 
+    private val uriParser = HttpUriParser.DEFAULT
+
     fun convert(port: Int, rawUri: Uri, content: String): String {
         val root = convertToDashNode(content)
         val rawPreUrl = findPre(rawUri)
 
         val representationList = findAllRepresentation(root)
-        if (representationList.isEmpty()) {
-            throw NullPointerException("Not found representation Node")
-        }
-
-        ///处理representation节点的数据
-
         ///将所有representation节点下的所有BaseUrl节点值都先替换为绝对地址
         for (node in representationList) {
             val baseUrlNode = node.getChildByTag("BaseURL")
@@ -39,13 +36,25 @@ object DashParser {
             val urlPreList = findParentUrlList(node)
             baseUrlNode.value = mergeUrl(rawPreUrl, urlPreList, url)
         }
+        ///将所有SegmentTemplate节点都先替换为绝对地址
+        val templateList = findAllSegmentTemplate(root)
+        for (node in templateList) {
+            val preList = findParentUrlList(node)
+            val initNode = node.getAttribute("initialization")
+            val initUrl = initNode?.value
+            if (initNode != null && !initUrl.isNullOrBlank()) {
+                initNode.value = mergeUrl(rawPreUrl, preList, initUrl)
+            }
 
-        ///对于Dash清单 由于文件格式的多样性我们无法通过直接写死URL来实现代理
-        ///因此我们采取变通方法
-        // 对位于representation之上的父节点移除所有的BaseURL
-        ///同时将原始域名地址编码后作为参数追加到URL后面
+            val mediaNode = node.getAttribute("media")
+            val mediaUrl = mediaNode?.value
+            if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
+                mediaNode.value = mergeUrl(rawPreUrl, preList, mediaUrl)
+            }
+        }
+
         //=============
-        ///移除父节点的BaseURL
+        ///移除所有的BaseURL节点
         val removeSet = mutableSetOf<DashNode>()
         for (item in representationList) {
             var parent = item.parent
@@ -58,33 +67,30 @@ object DashParser {
             }
         }
 
-        for (item in representationList) {
-            for (child in item.children) {
-                if (child.isBaseUrlNode()) {
-                    val url = child.value
-                    if (url.isNullOrBlank()) {
-                        continue
-                    }
-                    //TODO 暂时先不处理
-                    continue
-                }
-                if (!child.isSegmentTemplateNode()) {
-                    continue
-                }
-                //segmentTemplate 节点
-                val initNode = child.getAttribute("initialization")
-                val initUrl = initNode?.value
-                if (initNode != null && !initUrl.isNullOrBlank()) {
-                    initNode.value = adjustUrl(initUrl)
-                }
-                val mediaNode = child.getAttribute("media")
-                val mediaUrl = mediaNode?.value
-                if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
-                    mediaNode.value = adjustUrl(mediaUrl)
-                }
+        ///转换节点URL到代理地址
+        for (node in representationList) {
+            val baseUrlNode = node.getChildByTag("BaseURL")
+            val url = baseUrlNode?.value
+            if (url.isNullOrBlank() || !url.startsWith("http")) {
+                continue
+            }
+            baseUrlNode.value = convertToProxyUrl(url, port)
+        }
 
+        for (node in templateList) {
+            val initNode = node.getAttribute("initialization")
+            val initUrl = initNode?.value
+            if (initNode != null && !initUrl.isNullOrBlank()) {
+                initNode.value = convertToProxyUrl(initUrl, port)
+            }
+
+            val mediaNode = node.getAttribute("media")
+            val mediaUrl = mediaNode?.value
+            if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
+                mediaNode.value = convertToProxyUrl(mediaUrl, port)
             }
         }
+
 
         val mpdNode = if (root.name.equals("MPD", ignoreCase = true)) {
             root
@@ -118,39 +124,97 @@ object DashParser {
         return tmp.build().toString()
     }
 
+    /**
+     * 合并所有的路径支持按相对路径合并
+     */
     private fun mergeUrl(rawPreUrl: String, preUrlList: List<String>, url: String): String {
-        val first = preUrlList.firstOrNull()
-        val uriBuilder: Uri.Builder
-        if (first != null && first.startsWith("http")) {
-            uriBuilder = Uri.parse(first).buildUpon()
-            for (i in 1 until preUrlList.size) {
-                uriBuilder.appendEncodedPath(preUrlList[i])
-            }
+        if (url.startsWith("http")) {
+            return url
+        }
+        val parameterMap = mutableMapOf<String, String?>()
+
+        val tmpUri = if (url.startsWith("..")) {
+            Uri.parse("http://127.0.0.1:8080/${url.substring(2)}")
         } else {
-            uriBuilder = Uri.parse(rawPreUrl).buildUpon()
-            for (item in preUrlList) {
-                uriBuilder.appendEncodedPath(item)
+            if (url.startsWith("/")) {
+                Uri.parse("http://127.0.0.1:8080$url")
+            } else {
+                Uri.parse("http://127.0.0.1:8080/$url")
             }
         }
-        uriBuilder.appendEncodedPath(url)
+        for (key in tmpUri.queryParameterNames) {
+            parameterMap[key] = tmpUri.getQueryParameter(key)
+        }
 
-        return uriBuilder.build().toString()
+        val pathList = mutableListOf<String>()
+        val scheme: String?
+        val authority: String?
+        val first = preUrlList.firstOrNull()
+        if (first != null && first.startsWith("http")) {
+            val tmp = Uri.parse(first)
+            scheme = tmp.scheme
+            authority = tmp.encodedAuthority
+            val paths = tmp.pathSegments
+            if (paths != null) {
+                pathList.addAll(paths)
+            }
+
+            for ((i, item) in preUrlList.withIndex()) {
+                if (i != 0) {
+                    pathList.addAll(item.split("/"))
+                }
+            }
+        } else {
+            val tmp = Uri.parse(rawPreUrl)
+            scheme = tmp.scheme
+            authority = tmp.encodedAuthority
+            val paths = tmp.pathSegments
+            if (paths != null) {
+                pathList.add(rawPreUrl)
+            }
+            for (item in preUrlList) {
+                pathList.addAll(item.split("/"))
+            }
+        }
+
+        pathList.addAll(url.split("/"))
+
+        val relList = mutableListOf<String>()
+
+        for (item in pathList) {
+            if (item.isBlank()) {
+                continue
+            }
+            if (item == "..") {
+                relList.removeLast()
+                continue
+            }
+            relList.add(item)
+        }
+        val builder = Uri.Builder()
+        builder.scheme(scheme)
+            .encodedAuthority(authority)
+
+        for (item in relList) {
+            builder.appendEncodedPath(item)
+        }
+        for (item in parameterMap) {
+            builder.appendQueryParameter(item.key, item.value)
+        }
+        return builder.build().toString()
     }
 
 
-    private fun adjustUrl(url: String): String {
-        PLogger.i("rawURL:$url")
-        val proxyUrl= HttpUriParser().obtainProxyUrl(Uri.parse(url),4040)
-        val uri = Uri.parse(proxyUrl.toString())
-        val scheme = uri.scheme
-        val authority = uri.authority
-        val ss="$scheme://$authority"
-        return proxyUrl.toString().substring(ss.length)
+    private fun convertToProxyUrl(url: String, port: Int): String {
+        if (!url.startsWith("http")) {
+            throw IllegalArgumentException()
+        }
+        return uriParser.obtainProxyUrl(Uri.parse(url), port).toString()
     }
 
-    private fun findParentUrlList(representationNode: DashNode): List<String> {
+    private fun findParentUrlList(node: DashNode): List<String> {
         val urlList = mutableListOf<String>()
-        var parent = representationNode.parent
+        var parent = node.parent
         while (parent != null) {
             val urlNode = parent.getChildByTag("BaseURL")
             parent = parent.parent
@@ -169,7 +233,7 @@ object DashParser {
     private fun findAllRepresentation(root: DashNode): MutableList<DashNode> {
         val list = mutableListOf<DashNode>()
         var tmpList = mutableListOf(root)
-        var nextList = mutableListOf(root)
+        var nextList = mutableListOf<DashNode>()
         while (tmpList.isNotEmpty()) {
             for (item in tmpList) {
                 for (item2 in item.children) {
@@ -183,6 +247,29 @@ object DashParser {
             tmpList = nextList
             nextList = mutableListOf()
         }
+        return list
+    }
+
+    private fun findAllSegmentTemplate(root: DashNode): MutableList<DashNode> {
+        val list = mutableListOf<DashNode>()
+        var tmpList = mutableListOf(root)
+
+        var nextList = mutableListOf<DashNode>()
+
+        while (tmpList.isNotEmpty()) {
+            for (item in tmpList) {
+                for (item2 in item.children) {
+                    if (item2.name.equals("SegmentTemplate", ignoreCase = true)) {
+                        list.add(item2)
+                    } else {
+                        nextList.add(item2)
+                    }
+                }
+            }
+            tmpList = nextList
+            nextList = mutableListOf()
+        }
+
         return list
     }
 
@@ -243,5 +330,6 @@ object DashParser {
     private fun isEndMPDTag(xpp: XmlPullParser): Boolean {
         return xpp.eventType == XmlPullParser.END_TAG && xpp.name.equals("MPD", ignoreCase = true)
     }
+
 
 }

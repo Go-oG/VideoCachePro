@@ -11,10 +11,8 @@ class ATest {
 
     @Test
     fun testUri(){
-        val uri=Uri.parse("rtsp://admin:12345@192.168.1.210:554/Streaming/Channels/101")
-        Log.w("TT",uri.scheme?:"")
-        Log.w("TT",uri.authority?:"")
-        Log.w("TT",uri.path?:"")
+        val uri=Uri.parse("http://www.baidu.com/1/2/3/4/../6/../7.txt")
+        Log.w("TTTT", "TTTTT $uri")
     }
 
 }
