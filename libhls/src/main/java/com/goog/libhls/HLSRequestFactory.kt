@@ -44,10 +44,10 @@ class HLSRequestFactory(val cacheManifest: Boolean = true,
                 return false
             }
             return (path.endsWith(".m3u8", ignoreCase = true) || path.endsWith(".m3u", ignoreCase = true))
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
         }
         return false
     }
 
+    override fun allowUseLocalUriWhenBuildProxyUri(rawUri: Uri)=false
 }

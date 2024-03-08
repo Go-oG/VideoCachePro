@@ -6,7 +6,13 @@ import java.net.URLEncoder
 
 open class HttpUriParser : UriParser {
 
-    private val supportSchemeSet = mutableSetOf("http", "https")
+    companion object {
+        private val supportSchemeSet = mutableSetOf("http", "https")
+
+        val DEFAULT = HttpUriParser()
+
+    }
+
 
     override fun obtainProxyUrl(originUri: Uri, port: Int): Uri {
         val key = getAuthorityKey()
