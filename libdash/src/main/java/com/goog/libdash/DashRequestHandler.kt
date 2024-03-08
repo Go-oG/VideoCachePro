@@ -1,6 +1,7 @@
 package com.goog.libdash
 
 import android.net.Uri
+import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.handler.ManifestRequestHandler
 import com.goog.libcache.net.LocalRequest
@@ -17,21 +18,24 @@ class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandl
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        val content = response.string()
+        val manifest = response.string()
+        PLogger.i("$tag 请求响应:\n$manifest")
+        if (manifest.isBlank()) {
+            request.response(HttpUtil.build404Response().toByteArray(), true)
+            return true
+        }
+        val content = convertPlaylistUrl(manifest, request.uri, context.port)
+
+        PLogger.i("$tag 转换结果:\n${content}")
+
         if (content.isBlank()) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true
         }
-        val result = convertPlaylistUrl(content, request.uri, context.port)
-        if (result.isBlank()) {
-            request.response(HttpUtil.build404Response().toByteArray(), true)
-            return true
-        }
-        val length = result.toByteArray().size.toLong()
+        val length = content.toByteArray().size.toLong()
         val hed = HttpUtil.buildResponseHeader(0, length, length, response.mime)
-
         request.response(hed.byteInputStream(), false)
-        request.response(result.byteInputStream(), true)
+        request.response(content.byteInputStream(), true)
         return true
     }
 

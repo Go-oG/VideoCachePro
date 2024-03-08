@@ -17,6 +17,7 @@ import com.goog.libcache.PLogger
 import com.goog.libcache.utils.MB
 import com.goog.libdash.DashRequestFactory
 import com.goog.libhls.HLSRequestFactory
+import com.goog.libokhttp.OkHttpNetClient
 import okhttp3.OkHttpClient
 
 class MainActivity : AppCompatActivity() {
@@ -32,7 +33,10 @@ class MainActivity : AppCompatActivity() {
             play("http://devimages.apple.com/iphone/samples/bipbop/gear1/prog_index.m3u8")
         }
 
-        findViewById<View>(R.id.dashBTN).setOnClickListener { play("https://living.video/MPD/test8.mpd") }
+        findViewById<View>(R.id.dashBTN).setOnClickListener {
+            //play("https://living.video/MPD/test8.mpd")
+            play("http://dash.akamaized.net/dash264/TestCases/1a/qualcomm/1/MultiRate.mpd")
+        }
 
         findViewById<View>(R.id.perLoadBTN).setOnClickListener {
             val uri = Uri.parse("http://demo-videos.qnsdk.com/only-video-1080p-60fps.m4s")
@@ -41,9 +45,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.stopBTN).setOnClickListener { stopPlay() }
 
-
         initPlayer()
-
         initProxy()
     }
 
@@ -73,10 +75,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun initProxy() {
         ProxyCacheServer.init(applicationContext)
-        proxyCacheServer = ProxyCacheServer.Builder()
+
+        val builder = ProxyCacheServer.Builder()
             .addHandlerFactory(HLSRequestFactory())
             .addHandlerFactory(DashRequestFactory())
-            .build()
+        builder.netClient = OkHttpNetClient()
+        proxyCacheServer = builder.build()
     }
 
     private fun stopPlay() {

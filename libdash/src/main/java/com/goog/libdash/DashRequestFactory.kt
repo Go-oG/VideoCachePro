@@ -55,4 +55,7 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
         return false
     }
 
+    override fun allowUseLocalUriWhenBuildProxyUri(rawUri: Uri): Boolean {
+        return false
+    }
 }

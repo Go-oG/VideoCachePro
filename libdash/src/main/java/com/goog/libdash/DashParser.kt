@@ -1,6 +1,7 @@
 package com.goog.libdash
 
 import android.net.Uri
+import com.goog.libcache.PLogger
 import com.goog.libcache.uriparser.HttpUriParser
 import com.goog.libdash.manifest.Attribute
 import com.goog.libdash.manifest.DashNode
@@ -9,7 +10,6 @@ import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.ByteArrayInputStream
 import java.io.StringWriter
-import java.lang.IllegalStateException
 
 object DashParser {
     private var xmlParserFactory: XmlPullParserFactory = try {
@@ -18,27 +18,34 @@ object DashParser {
         throw RuntimeException("Couldn't create XmlPullParserFactory instance", e)
     }
 
-    fun convert(port: Int, uri: Uri, content: String): String {
+    fun convert(port: Int, rawUri: Uri, content: String): String {
         val root = convertToDashNode(content)
+        val rawPreUrl = findPre(rawUri)
+
         val representationList = findAllRepresentation(root)
         if (representationList.isEmpty()) {
             throw NullPointerException("Not found representation Node")
         }
 
         ///处理representation节点的数据
+
+        ///将所有representation节点下的所有BaseUrl节点值都先替换为绝对地址
         for (node in representationList) {
             val baseUrlNode = node.getChildByTag("BaseURL")
             val url = baseUrlNode?.value
             if (url.isNullOrBlank() || url.startsWith("http")) {
                 continue
             }
-            val urlList = findParentUrlList(node)
-            baseUrlNode.value = mergeUrl(uri, urlList, url)
+            val urlPreList = findParentUrlList(node)
+            baseUrlNode.value = mergeUrl(rawPreUrl, urlPreList, url)
         }
 
         ///对于Dash清单 由于文件格式的多样性我们无法通过直接写死URL来实现代理
-        ///因此我们采取变通方法对位于representation之上的父节点移除所有的BaseURL
+        ///因此我们采取变通方法
+        // 对位于representation之上的父节点移除所有的BaseURL
         ///同时将原始域名地址编码后作为参数追加到URL后面
+        //=============
+        ///移除父节点的BaseURL
         val removeSet = mutableSetOf<DashNode>()
         for (item in representationList) {
             var parent = item.parent
@@ -58,20 +65,24 @@ object DashParser {
                     if (url.isNullOrBlank()) {
                         continue
                     }
-
-                    child.value = adjustUrl(url)
-                } else if (child.isSegmentTemplateNode()) {
-                    val initNode = child.getAttribute("initialization")
-                    val initUrl = initNode?.value
-                    if (initNode != null && !initUrl.isNullOrBlank()) {
-                        initNode.value = adjustUrl(initUrl)
-                    }
-                    val mediaNode = child.getAttribute("media")
-                    val mediaUrl = mediaNode?.value
-                    if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
-                        mediaNode.value = adjustUrl(mediaUrl)
-                    }
+                    //TODO 暂时先不处理
+                    continue
                 }
+                if (!child.isSegmentTemplateNode()) {
+                    continue
+                }
+                //segmentTemplate 节点
+                val initNode = child.getAttribute("initialization")
+                val initUrl = initNode?.value
+                if (initNode != null && !initUrl.isNullOrBlank()) {
+                    initNode.value = adjustUrl(initUrl)
+                }
+                val mediaNode = child.getAttribute("media")
+                val mediaUrl = mediaNode?.value
+                if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
+                    mediaNode.value = adjustUrl(mediaUrl)
+                }
+
             }
         }
 
@@ -95,88 +106,46 @@ object DashParser {
         return writer.toString()
     }
 
+    private fun findPre(rawUri: Uri): String {
+        val tmp = Uri.Builder()
+            .scheme(rawUri.scheme)
+            .encodedAuthority(rawUri.encodedAuthority)
+
+        val paths = rawUri.pathSegments
+        for (i in 0 until paths.size - 1) {
+            tmp.appendEncodedPath(paths[i])
+        }
+        return tmp.build().toString()
+    }
+
+    private fun mergeUrl(rawPreUrl: String, preUrlList: List<String>, url: String): String {
+        val first = preUrlList.firstOrNull()
+        val uriBuilder: Uri.Builder
+        if (first != null && first.startsWith("http")) {
+            uriBuilder = Uri.parse(first).buildUpon()
+            for (i in 1 until preUrlList.size) {
+                uriBuilder.appendEncodedPath(preUrlList[i])
+            }
+        } else {
+            uriBuilder = Uri.parse(rawPreUrl).buildUpon()
+            for (item in preUrlList) {
+                uriBuilder.appendEncodedPath(item)
+            }
+        }
+        uriBuilder.appendEncodedPath(url)
+
+        return uriBuilder.build().toString()
+    }
+
+
     private fun adjustUrl(url: String): String {
+        PLogger.i("rawURL:$url")
         val proxyUrl= HttpUriParser().obtainProxyUrl(Uri.parse(url),4040)
         val uri = Uri.parse(proxyUrl.toString())
         val scheme = uri.scheme
         val authority = uri.authority
         val ss="$scheme://$authority"
         return proxyUrl.toString().substring(ss.length)
-    }
-
-    private fun handleRepresentationNode(node: DashNode, baseUrl: Uri) {
-        var urlList: List<String>? = null
-        val baseUrlNode = node.getChildByTag("BaseURL")
-        if (baseUrlNode != null) {
-            val url = baseUrlNode.value
-            if (url.isNullOrBlank() || url.startsWith("http")) {
-                return
-            }
-            urlList = findParentUrlList(node)
-            baseUrlNode.value = mergeUrl(baseUrl, urlList, url)
-        }
-        val templateNode = node.getChildByTag("SegmentTemplate")
-        if (templateNode != null) {
-            val media = templateNode.getAttribute("media")
-            if (media != null && media.value.isNotBlank() && !media.value.startsWith("http")) {
-                if (urlList == null) {
-                    urlList = findParentUrlList(node)
-                }
-                media.value = mergeUrl(baseUrl, urlList, media.value)
-            }
-            val initialization = templateNode.getAttribute("initialization")
-            if (initialization != null && initialization.value.isNotBlank() && !initialization.value.startsWith("http")) {
-                if (urlList == null) {
-                    urlList = findParentUrlList(node)
-                }
-                initialization.value = mergeUrl(baseUrl, urlList, initialization.value)
-            }
-        }
-    }
-
-    private fun mergeUrl(baseUrl: Uri, urlList: List<String>, subUrl: String): String {
-        val tmpList = urlList.toMutableList()
-        val first = tmpList.firstOrNull()
-        val domainUrl =
-            if (first == null || !first.startsWith("http")) {
-                baseUrl.toString()
-            } else {
-                tmpList.removeFirst()
-                first
-            }
-        val pathList = mutableListOf<String>()
-        for (item in tmpList) {
-            pathList.addAll(item.split("/"))
-        }
-        pathList.addAll(subUrl.split("/"))
-
-        val resultList = mutableListOf<String>()
-        for (item in pathList) {
-            if (item.startsWith("../")) {
-                if (resultList.isEmpty()) {
-                    throw IllegalStateException("无法解析相关结果")
-                }
-                resultList.removeLast()
-                continue
-            }
-            if (item.startsWith("/")) {
-                continue
-            }
-            resultList.add(item)
-        }
-        val builder = StringBuilder(domainUrl)
-        for (item in resultList) {
-            val e1 = builder.endsWith("/")
-            val e2 = item.startsWith("/")
-            if (e1 && e2) {
-                builder.append(item.substring(1))
-            } else if (!e1 && !e2) {
-                builder.append("/").append(item)
-            } else {
-                builder.append(item)
-            }
-        }
-        return builder.toString()
     }
 
     private fun findParentUrlList(representationNode: DashNode): List<String> {
