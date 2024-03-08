@@ -2,24 +2,20 @@ package com.goog.libcache.handler.http
 
 import androidx.annotation.CallSuper
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.cache.Cache
+import com.goog.libcache.cache.Cache
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.components.source.Source
-import com.goog.libcache.components.logger.PLogger
-import com.goog.libcache.utils.NormalUtil
+import com.goog.libcache.source.Source
+import com.goog.libcache.PLogger
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.isClosed
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
-import com.google.common.collect.Collections2
 import com.google.common.collect.Range
-import com.google.common.collect.Sets
 import java.io.OutputStream
 import java.util.Collections
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -169,7 +165,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
 
         try {
             val segment = source.open(s, e)
-            val buffer = ByteArray(NormalUtil.DEFAULT_BUFFER_SIZE)
+            val buffer = ByteArray(8192)
             var readBytes: Int
             while (!isStopped() && !Thread.currentThread().isInterrupted) {
                 readBytes = segment.read(buffer)

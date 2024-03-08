@@ -5,20 +5,15 @@ import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.FileProvider
-import com.goog.libcache.components.logger.PLogger
-import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.PLogger
+import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandlerFactory
-import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.components.request.RequestType
-import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.net.LocalRequest
+import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
-import com.goog.libcache.model.ProxyError
-import com.goog.libcache.utils.toType
 import java.io.File
 import java.io.IOException
 import java.lang.Exception
-import java.net.SocketException
 import java.util.concurrent.ConcurrentHashMap
 
 abstract class AbstractProxyCacheServer(val context: ProxyContext,
@@ -60,33 +55,24 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
             PLogger.w("$tag Server not alive，return origin url")
             return uri
         }
-
-//        if (allowUseCached && isCached(uri)) {
-//            val cacheFile = getCacheFile(uri)
-//            touchFileSafely(cacheFile)
-//            val fileUri = FileProvider.fileToUri2(context.context, cacheFile)
-//            if (fileUri != null) {
-//                return fileUri
-//            }
-//        }
-
         for (factory in factoryList) {
-            val proxyUri = factory.obtainProxyUrl(uri, port)
+            val proxyUri = factory.obtainProxyUrl(context, uri, port, allowUseCached)
             if (proxyUri != null) {
                 return proxyUri
             }
         }
-
         PLogger.w("$tag Server not support url，return origin url")
-
         return uri
     }
 
-    override fun preCacheSource(uri: Uri, preCacheSize: Long?) {
-        val type = uri.toType()
-        if (type != RequestType.HTTP) {
+    override fun preCacheSource(uri: Uri, preCacheSize: Long?): Boolean {
+        val scheme = uri.scheme
+        if (scheme.isNullOrBlank()) {
+            return false
+        }
+        if (!(scheme.startsWith("http") || scheme.startsWith("https"))) {
             PLogger.w("current uri($uri) not support pre cache")
-            return
+            return false
         }
 
         var cacheSize = preCacheSize
@@ -97,16 +83,13 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
             try {
                 val range = CloseRange(0, cacheSize)
                 val localRequest =
-                    HttpLocalRequest(Socket2(null), uri, RequestType.HTTP, true, "GET", range,  mapOf())
+                    HttpLocalRequest(Socket2(null), uri, true, "GET", range, mapOf())
                 dispatchRequest(context, localRequest)
-            } catch (e: SocketException) {
-                context.notifyError(
-                        ProxyError(ProxyError.ERROR_PRE_LOAD, "SocketException socket maybe Closed by client",
-                                error = e))
             } catch (e: Exception) {
-                context.notifyError(ProxyError(ProxyError.ERROR_PROCESS, "Error Pre Cache Source", error = e))
+                e.printStackTrace()
             }
         }
+        return true
     }
 
     override fun shutdownClients() {

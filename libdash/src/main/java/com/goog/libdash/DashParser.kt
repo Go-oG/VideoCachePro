@@ -1,7 +1,7 @@
 package com.goog.libdash
 
 import android.net.Uri
-import com.goog.libcache.handler.http.HttpUriParser
+import com.goog.libcache.uriparser.HttpUriParser
 import com.goog.libdash.manifest.Attribute
 import com.goog.libdash.manifest.DashNode
 import org.xmlpull.v1.XmlPullParser
@@ -96,7 +96,7 @@ object DashParser {
     }
 
     private fun adjustUrl(url: String): String {
-        val proxyUrl=HttpUriParser().obtainProxyUrl(Uri.parse(url),4040)
+        val proxyUrl= HttpUriParser().obtainProxyUrl(Uri.parse(url),4040)
         val uri = Uri.parse(proxyUrl.toString())
         val scheme = uri.scheme
         val authority = uri.authority

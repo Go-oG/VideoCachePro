@@ -2,9 +2,8 @@ package com.goog.libdash
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.HttpLocalRequest
 import com.goog.libcache.handler.ManifestRequestHandler
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.utils.HttpUtil
 
 class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler(uri, context) {
@@ -13,8 +12,7 @@ class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandl
         if (request !is DashLocalRequest) {
             return false
         }
-        val header = context.httpClient.obtainHeaders(request.uri)
-        val response = context.httpClient.getRequest(request.uri, null, header)
+        val response = context.netClient.getRequest(request.uri, null, null)
         if (response.code >= 400) {
             request.response(HttpUtil.build404Response().toByteArray(), true)
             return true

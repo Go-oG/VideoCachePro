@@ -5,19 +5,16 @@ import android.content.Context
 import android.net.Uri
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
 import com.goog.libcache.handler.RequestHandlerFactory
-import com.goog.libcache.components.CacheStrategy
-import com.goog.libcache.components.TaskPool
-import com.goog.libcache.components.cache.CacheFactory
-import com.goog.libcache.components.cache.DefaultCacheFactory
-import com.goog.libcache.components.httpclient.DefaultHttpClient
-import com.goog.libcache.components.httpclient.HttpClient
-import com.goog.libcache.components.infoprovider.DefaultSourceInfoProvider
-import com.goog.libcache.components.infoprovider.SourceInfoProvider
-import com.goog.libcache.components.logger.PLogger
-import com.goog.libcache.components.source.DefaultSourceFactory
-import com.goog.libcache.components.source.SourceFactory
+import com.goog.libcache.cache.CacheFactory
+import com.goog.libcache.cache.DefaultCacheFactory
+import com.goog.libcache.net.client.NetClient
+import com.goog.libcache.infoprovider.DefaultSourceInfoProvider
+import com.goog.libcache.infoprovider.SourceInfoProvider
+import com.goog.libcache.source.DefaultSourceFactory
+import com.goog.libcache.source.SourceFactory
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.listeners.ErrorListener
+import com.goog.libcache.net.client.DefaultNetClient
 import com.goog.libcache.server.DefaultProxyCacheServer
 import com.goog.libcache.utils.MB
 import java.io.File
@@ -54,7 +51,7 @@ interface ProxyCacheServer {
 
     fun getClientsCount(): Int
 
-    fun preCacheSource(uri: Uri, preCacheSize: Long?)
+    fun preCacheSource(uri: Uri, preCacheSize: Long?):Boolean
 
     fun isCached(uri: Uri): Boolean {
         val file = getCacheFile(uri)
@@ -80,7 +77,7 @@ interface ProxyCacheServer {
 
         var cacheStrategy: CacheStrategy? = null
         var taskPool: TaskPool? = null
-        var httpClient: HttpClient? = null
+        var netClient: NetClient? = null
         var sourceFactory: SourceFactory? = null
         var cacheFactory: CacheFactory? = null
         var sourceInfoProvider: SourceInfoProvider? = null
@@ -106,7 +103,7 @@ interface ProxyCacheServer {
                     preCacheSize ?: (5 * MB),
                     cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
                     taskPool ?: TaskPool(),
-                    httpClient ?: DefaultHttpClient(),
+                    netClient ?: DefaultNetClient(),
                     sourceInfoProvider ?: DefaultSourceInfoProvider(),
                     sourceFactory ?: DefaultSourceFactory(),
                     cacheFactory ?: DefaultCacheFactory(),

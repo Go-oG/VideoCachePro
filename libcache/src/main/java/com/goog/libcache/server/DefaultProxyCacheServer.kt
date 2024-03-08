@@ -2,7 +2,7 @@ package com.goog.libcache.server
 
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.ProxyError
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import com.goog.libcache.handler.RequestHandlerFactory
 import com.goog.libcache.utils.IOUtil
 import java.io.ByteArrayOutputStream
@@ -10,10 +10,8 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.Exception
 
 open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
     AbstractProxyCacheServer(env, factoryList) {

@@ -3,7 +3,7 @@ package com.goog.libcache.ping
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector

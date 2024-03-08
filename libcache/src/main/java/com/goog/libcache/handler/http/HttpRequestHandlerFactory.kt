@@ -1,36 +1,40 @@
 package com.goog.libcache.handler.http
 
 import android.net.Uri
+import com.goog.libcache.FileProvider
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandler
 import com.goog.libcache.handler.RequestHandlerFactory
-import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.net.LocalRequest
+import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
-import com.goog.libcache.utils.toType
-import com.google.common.collect.Range
-import java.io.BufferedReader
-import java.io.ByteArrayInputStream
-import java.io.InputStreamReader
+import com.goog.libcache.uriparser.HttpUriParser
 import java.lang.IllegalArgumentException
 import java.lang.IllegalStateException
 import java.net.Socket
 import java.util.regex.Pattern
 
 open class HttpRequestHandlerFactory : RequestHandlerFactory {
-    protected val tag = this::class.java.simpleName
+    protected val tag: String = this::class.java.simpleName
     private val rangePattern = Pattern.compile("bytes=(\\d+)-(\\d*)")
 
     protected val uriParser = HttpUriParser()
 
-    override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
-        val scheme = originUri.scheme
+    override fun obtainProxyUrl(context: ProxyContext, rawUri: Uri, port: Int, allowUseCache: Boolean): Uri? {
+        if (allowUseCache && allowUseLocalUriWhenBuildProxyUri(rawUri)) {
+            val file = context.cacheStrategy.generateCacheFile(rawUri)
+            if (file.exists() && file.isFile) {
+                return FileProvider.fileToUri2(context.context, file)
+            }
+        }
+
+        val scheme = rawUri.scheme
         if (scheme.isNullOrBlank()) {
             return null
         }
         if ("http".equals(scheme, ignoreCase = true) || "https".equals(scheme, ignoreCase = true)) {
-            return uriParser.obtainProxyUrl(originUri, port)
+            return uriParser.obtainProxyUrl(rawUri, port)
         }
         return null
     }
@@ -52,7 +56,7 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         val headers = parseRequestHeader(lines)
         val rangeHeader = (headers["Range"] ?: headers["range"]) ?: ""
         val range = parseRange(rangeHeader)
-        return HttpLocalRequest(Socket2(socket), uri, uri.toType(), false, method, range, headers)
+        return HttpLocalRequest(Socket2(socket), uri, false, method, range, headers)
     }
 
     override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
@@ -132,5 +136,8 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return CloseRange(0, -1)
     }
 
+    ///当构建代理地址时是否对当前Uri禁用本地缓存Uri
+    ///从而必须达成使用代理地理来完成数据传输
+    protected open fun allowUseLocalUriWhenBuildProxyUri(rawUri: Uri): Boolean = true
 
 }

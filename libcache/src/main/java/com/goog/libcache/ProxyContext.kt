@@ -2,15 +2,12 @@ package com.goog.libcache
 
 import android.content.Context
 import android.net.Uri
-import com.goog.libcache.components.CacheStrategy
-import com.goog.libcache.components.TaskPool
-import com.goog.libcache.components.cache.Cache
-import com.goog.libcache.components.cache.CacheFactory
-import com.goog.libcache.components.httpclient.HttpClient
-import com.goog.libcache.components.infoprovider.SourceInfoProvider
-import com.goog.libcache.components.source.Source
-import com.goog.libcache.components.source.SourceFactory
-import com.goog.libcache.components.UriParser
+import com.goog.libcache.cache.Cache
+import com.goog.libcache.cache.CacheFactory
+import com.goog.libcache.net.client.NetClient
+import com.goog.libcache.infoprovider.SourceInfoProvider
+import com.goog.libcache.source.Source
+import com.goog.libcache.source.SourceFactory
 import com.goog.libcache.listeners.ErrorListener
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.model.SourceInfo
@@ -28,7 +25,7 @@ class ProxyContext(
 
     val cacheStrategy: CacheStrategy,
     val taskPool: TaskPool,
-    val httpClient: HttpClient,
+    val netClient: NetClient,
     val sourceInfoProvider: SourceInfoProvider,
     val sourceFactory: SourceFactory,
     val cacheFactory: CacheFactory,
@@ -44,8 +41,6 @@ class ProxyContext(
     fun obtainCache(uri: Uri): Cache = cacheFactory.createdCache(uri, this)
 
     fun obtainCachedFile(uri: Uri): File = cacheStrategy.generateCacheFile(uri)
-
-    fun obtainHeader(uri: Uri):Map<String,String>?=httpClient.obtainHeaders(uri)
 
     fun getSegmentMaxSize(source: SourceInfo): Long = cacheStrategy.getSegmentMaxSize(source)
 

@@ -3,7 +3,7 @@ package com.goog.libcache.handler
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import com.goog.libcache.handler.http.HttpRequestHandler
 
 /**

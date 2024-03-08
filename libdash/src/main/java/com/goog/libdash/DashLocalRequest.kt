@@ -1,11 +1,9 @@
 package com.goog.libdash
 
 import android.net.Uri
-import com.goog.libcache.components.request.HttpLocalRequest
-import com.goog.libcache.components.request.RequestType
-import com.goog.libcache.components.sockets.Socket2
+import com.goog.libcache.net.HttpLocalRequest
+import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
-import com.google.common.collect.Range
 
 class DashLocalRequest(
     socket: Socket2,
@@ -14,5 +12,4 @@ class DashLocalRequest(
     range: CloseRange,
     headers: Map<String, String>) : HttpLocalRequest(
     socket,
-    uri,
-    RequestType.DASH, false, method, range, headers)
+    uri, false, method, range, headers)

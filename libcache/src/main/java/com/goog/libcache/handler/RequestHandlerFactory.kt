@@ -2,7 +2,7 @@ package com.goog.libcache.handler
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.net.LocalRequest
 import java.net.Socket
 
 /**
@@ -14,7 +14,7 @@ interface RequestHandlerFactory {
      * 给定一个原始请求地址和本地代理端口
      * 生成一个代理地址，如果当前对象无法处理该请求则返回 null
      */
-    fun obtainProxyUrl(originUri: Uri, port: Int): Uri?
+    fun obtainProxyUrl(context: ProxyContext,rawUri: Uri, port: Int,allowUseCache:Boolean): Uri?
 
     /**
      * 解析给定的Socket请求为LocalRequest,如果无法解析请返回null

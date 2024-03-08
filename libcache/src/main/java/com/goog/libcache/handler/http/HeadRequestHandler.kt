@@ -2,8 +2,8 @@ package com.goog.libcache.handler.http
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.HttpLocalRequest
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.net.HttpLocalRequest
+import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.handler.RequestHandler
 
 class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
@@ -16,14 +16,8 @@ class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, 
             return false
         }
 
-        val client = context.httpClient
-        val headers = mutableMapOf<String, String>()
-        headers.putAll(request.headers)
-        val hh = client.obtainHeaders(uri)
-        if (hh != null) {
-            headers.putAll(hh)
-        }
-        val response = client.headRequest(uri, headers)
+        val client = context.netClient
+        val response = client.headRequest(uri, request.headers)
         val outputStream = request.socket.getOutputStream()
         outputStream.write(response.convert().toByteArray())
         outputStream.flush()

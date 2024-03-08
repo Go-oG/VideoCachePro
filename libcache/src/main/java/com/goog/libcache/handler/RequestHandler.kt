@@ -7,7 +7,7 @@ import android.os.Message
 import androidx.annotation.CallSuper
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.net.LocalRequest
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 

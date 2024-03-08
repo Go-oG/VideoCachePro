@@ -3,7 +3,7 @@ package com.goog.libhls
 import android.content.ContentValues
 import android.net.Uri
 import androidx.core.database.getStringOrNull
-import com.goog.libcache.components.db.SQLFactory
+import com.goog.libcache.db.SQLFactory
 
 object HLSCacheHelper {
     private const val TABLE = "hls_manifest_cache"

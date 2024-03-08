@@ -3,7 +3,7 @@
 
     <application>
         <provider
-            android:name=".components.FileProvider"
+            android:name=".FileProvider"
             android:authorities="${applicationId}.cacheProvider"
             android:exported="false"
             android:grantUriPermissions="true">

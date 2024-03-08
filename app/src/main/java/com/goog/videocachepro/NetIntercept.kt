@@ -1,6 +1,6 @@
 package com.goog.videocachepro
 
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.lang.StringBuilder

@@ -31,6 +31,5 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     api("com.google.guava:guava:33.0.0-android")
 }

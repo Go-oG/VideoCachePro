@@ -13,6 +13,7 @@
             <option value="$PROJECT_DIR$/libcache" />
             <option value="$PROJECT_DIR$/libdash" />
             <option value="$PROJECT_DIR$/libhls" />
+            <option value="$PROJECT_DIR$/libokhttp" />
             <option value="$PROJECT_DIR$/libss" />
           </set>
         </option>

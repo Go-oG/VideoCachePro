@@ -2,14 +2,13 @@ package com.goog.libhls
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import com.goog.libcache.model.SourceInfo
 import com.goog.libcache.handler.ManifestRequestHandler
-import com.goog.libcache.components.request.LocalRequest
-import com.goog.libcache.handler.http.HttpUriParser
+import com.goog.libcache.net.LocalRequest
+import com.goog.libcache.uriparser.HttpUriParser
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.utils.IOUtil
-import com.google.common.base.Splitter
 import com.google.common.io.Files
 
 import io.lindstrom.m3u8.model.MasterPlaylist
@@ -20,8 +19,6 @@ import io.lindstrom.m3u8.parser.MasterPlaylistParser
 import io.lindstrom.m3u8.parser.MediaPlaylistParser
 import io.lindstrom.m3u8.parser.ParsingMode
 import java.io.File
-import java.io.StringReader
-import java.lang.StringBuilder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
@@ -111,8 +108,7 @@ class HLSRequestHandler(uri: Uri, env: ProxyContext,
     }
 
     private fun loadManifestFromUri(uri: Uri): List<String> {
-        val header = context.obtainHeader(uri)
-        val response = context.httpClient.getRequest(uri, null, header)
+        val response = context.netClient.getRequest(uri, null, null)
         if (response.code >= 400) {
             return listOf()
         }

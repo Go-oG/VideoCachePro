@@ -1,6 +1,6 @@
 package com.goog.libcache.utils
 
-import com.goog.libcache.components.logger.PLogger
+import com.goog.libcache.PLogger
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile

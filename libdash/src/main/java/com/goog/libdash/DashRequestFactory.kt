@@ -2,17 +2,17 @@ package com.goog.libdash
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.components.request.HttpLocalRequest
+import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.components.request.LocalRequest
+import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.handler.http.HttpRequestHandlerFactory
 import java.net.Socket
 
 class DashRequestFactory : HttpRequestHandlerFactory() {
 
-    override fun obtainProxyUrl(originUri: Uri, port: Int): Uri? {
-        if (isDashRequest(originUri)) {
-            return super.obtainProxyUrl(originUri, port)
+    override fun obtainProxyUrl(context: ProxyContext,rawUri: Uri, port: Int,allowUseCache:Boolean): Uri? {
+        if (isDashRequest(rawUri)) {
+            return super.obtainProxyUrl(context,rawUri, port,allowUseCache)
         }
         return null
     }
