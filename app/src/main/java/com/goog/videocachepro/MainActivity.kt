@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
     @OptIn(UnstableApi::class)
     private fun initPlayer() {
         val client = OkHttpClient.Builder()
-         //   .retryOnConnectionFailure(true)
+            .addNetworkInterceptor(NetIntercept())
             .build()
 
         val factory = OkHttpDataSource.Factory(client)
