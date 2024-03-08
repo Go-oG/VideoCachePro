@@ -8,6 +8,7 @@ import com.goog.libcache.model.CacheException
 import com.goog.libcache.source.Source
 import com.goog.libcache.PLogger
 import com.goog.libcache.model.RangeSet
+import com.goog.libcache.source.SourceSegment
 import com.goog.libcache.utils.isClosed
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
@@ -23,18 +24,25 @@ import java.util.concurrent.atomic.AtomicLong
 
 ///边读边写的核心实现
 abstract class CacheSource(val context: ProxyContext, val cache: Cache, val source: Source) {
+
     protected val tag: String = this::class.java.simpleName
+
     protected val wc = Object()
+
     protected val stopLock = Object()
+
     protected val readSourceErrorsCount: AtomicInteger = AtomicInteger()
+
     protected val stoppedFlag = AtomicBoolean(false)
+
     protected val cachedLen = AtomicLong(0)
+
     protected var mCacheListener: CacheListener? = null
 
     ///存储当前已经缓存了和即将缓存的范围
     private val pendingRangeSet: RangeSet = RangeSet()
 
-    private val threadSet = Collections.newSetFromMap(ConcurrentHashMap<Future<Boolean>, Boolean>())
+    private var threadSet = Collections.newSetFromMap(ConcurrentHashMap<Future<Boolean>, Boolean>())
 
     init {
         for (item in cache.getCachedRanges()) {
@@ -46,14 +54,9 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
 
     open fun read(out: OutputStream, range: Range<Long>): Long {
         loadSegmentSourceAsyncIfNeed(range)
-
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-
         var totalLen = range.upperClose() - range.lowerClose() + 1
-        PLogger.i("$tag read() range:$range total:$totalLen")
-
         var readOffset = range.lowerClose()
-
         while (!isStopped() && totalLen > 0) {
             val len = read(readOffset, buffer, buffer.size)
             if (len == -1) {
@@ -73,7 +76,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
         }
         e -= 1
 
-        while (!stoppedFlag.get() && !cache.hasRange(readOffset, e)) {
+        while (!isStopped() && !cache.hasRange(readOffset, e)) {
             waitCacheDataAvailable()
             checkReadSourceErrorsCount()
         }
@@ -126,20 +129,22 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
 
     @CallSuper
     open fun shutdown() {
+        stoppedFlag.set(true)
         synchronized(stopLock) {
-            PLogger.d("Shutdown proxy for $source")
             try {
-                stoppedFlag.set(true)
-                for (item in threadSet) {
+                val old = threadSet
+                threadSet = Collections.newSetFromMap(ConcurrentHashMap())
+                for (item in old) {
                     item.cancel(true)
                 }
-                threadSet.clear()
+                source.close()
                 cache.close()
             } catch (e: CacheException) {
                 onError(e)
             }
         }
         mCacheListener = null
+
     }
 
     protected open fun checkReadSourceErrorsCount() {
@@ -163,8 +168,9 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
         }
         var writeOffset = s
 
+        var segment: SourceSegment? = null
         try {
-            val segment = source.open(s, e)
+            segment = source.open(s, e)
             val buffer = ByteArray(8192)
             var readBytes: Int
             while (!isStopped() && !Thread.currentThread().isInterrupted) {
@@ -183,7 +189,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
             onError(e)
         } finally {
             cache.flush()
-            closeSource()
+            segment?.close()
             notifyNewCacheDataAvailable()
         }
     }
@@ -236,14 +242,6 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
 
     protected open fun isStopped(): Boolean {
         return Thread.currentThread().isInterrupted || stoppedFlag.get()
-    }
-
-    protected open fun closeSource() {
-        try {
-            source.close()
-        } catch (e: CacheException) {
-            onError(CacheException("Error closing source $source", e))
-        }
     }
 
     protected open fun onError(e: Throwable?) {

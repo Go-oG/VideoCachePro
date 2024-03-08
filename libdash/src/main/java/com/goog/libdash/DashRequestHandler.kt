@@ -9,26 +9,20 @@ import com.goog.libcache.utils.HttpUtil
 
 class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler(uri, context) {
     companion object {
-        private val DASH_MIME = "application/dash+xml"
+        private const val DASH_MIME = "application/dash+xml"
     }
 
-    override fun processRequest(request: LocalRequest): Boolean {
+    override fun onProcessRequest(request: LocalRequest): Boolean {
         if (request !is DashLocalRequest) {
             return false
         }
-        val response = context.netClient.getRequest(request.uri, null, null)
-        if (response.code >= 400) {
-            request.response(HttpUtil.build404Response().toByteArray(), true)
-            return true
-        }
-        val manifest = response.string()
-        PLogger.i("$tag 请求响应:\n$manifest")
-        if (manifest.isBlank()) {
-            request.response(HttpUtil.build404Response().toByteArray(), true)
-            return true
-        }
-        val content = convertPlaylistUrl(manifest, request.uri, context.port)
 
+        val response = context.netClient.getRequest(request.uri, null, null)
+        val manifest = response.string()
+        response.dispose()
+
+        PLogger.i("$tag 请求响应:\n$manifest")
+        val content = convertPlaylistUrl(manifest, request.uri, context.port)
         PLogger.i("$tag 转换结果:\n${content}")
 
         if (content.isBlank()) {
@@ -43,7 +37,10 @@ class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandl
         return true
     }
 
-    fun convertPlaylistUrl(content: String, uri: Uri, localPort: Int): String {
+    fun convertPlaylistUrl(content: String?, uri: Uri, localPort: Int): String {
+        if (content.isNullOrBlank()) {
+            return ""
+        }
         try {
             return DashParser.convert(localPort, uri, content)
         } catch (e: Exception) {

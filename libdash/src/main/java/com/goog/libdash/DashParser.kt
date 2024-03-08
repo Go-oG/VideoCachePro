@@ -79,14 +79,14 @@ object DashParser {
 
         for (node in templateList) {
             val initNode = node.getAttribute("initialization")
-            val initUrl = initNode?.value
-            if (initNode != null && !initUrl.isNullOrBlank()) {
+            val initUrl = initNode?.value?:""
+            if (initNode != null && initUrl.startsWith("http")) {
                 initNode.value = convertToProxyUrl(initUrl, port)
             }
 
             val mediaNode = node.getAttribute("media")
-            val mediaUrl = mediaNode?.value
-            if (mediaNode != null && !mediaUrl.isNullOrBlank()) {
+            val mediaUrl = mediaNode?.value?:""
+            if (mediaNode != null && mediaUrl.startsWith("http")) {
                 mediaNode.value = convertToProxyUrl(mediaUrl, port)
             }
         }
@@ -131,6 +131,7 @@ object DashParser {
         if (url.startsWith("http")) {
             return url
         }
+
         val parameterMap = mutableMapOf<String, String?>()
 
         val tmpUri = if (url.startsWith("..")) {
@@ -170,7 +171,7 @@ object DashParser {
             authority = tmp.encodedAuthority
             val paths = tmp.pathSegments
             if (paths != null) {
-                pathList.add(rawPreUrl)
+                pathList.addAll(paths)
             }
             for (item in preUrlList) {
                 pathList.addAll(item.split("/"))
@@ -209,7 +210,8 @@ object DashParser {
         if (!url.startsWith("http")) {
             throw IllegalArgumentException()
         }
-        return uriParser.obtainProxyUrl(Uri.parse(url), port).toString()
+        val result = uriParser.obtainProxyUrl(Uri.parse(url), port)
+        return result.toString()
     }
 
     private fun findParentUrlList(node: DashNode): List<String> {
@@ -302,6 +304,7 @@ object DashParser {
                         node.attributes.add(Attribute(ns, name, value))
                     }
                 }
+
                 XmlPullParser.TEXT -> {
                     val node: String? = xpp.text
                     val last = parentList.lastOrNull()
@@ -309,6 +312,7 @@ object DashParser {
                         last.value = node
                     }
                 }
+
                 XmlPullParser.END_TAG -> {
                     parentList.removeLastOrNull()
                 }

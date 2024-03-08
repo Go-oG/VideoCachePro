@@ -72,15 +72,17 @@ open class Response(val code: Int, val headers: Map<String, String>, val body: R
         builder.append("\r\n")
         val ins = body.inputStream
         if (ins != null) {
-            val buffer=BufferedReader(InputStreamReader(ins))
-            while (true){
-                val line= buffer.readLine() ?: break
+            val buffer = BufferedReader(InputStreamReader(ins))
+            while (true) {
+                val line = buffer.readLine() ?: break
                 builder.append(line)
             }
         }
         return builder.toString()
     }
 
-    open fun dispose() {}
+    open fun dispose() {
+        body.dispose()
+    }
 
 }

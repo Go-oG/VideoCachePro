@@ -44,7 +44,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
             return
         }
 
-        request.releaseSocket()
+        request.dispose()
         throw NullPointerException("can not find RequestHandler")
     }
 

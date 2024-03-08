@@ -113,6 +113,5 @@ open class DefaultNetClient(protected val headerInjector: HeaderInjector? = null
             super.dispose()
             conn.disconnect()
         }
-
     }
 }

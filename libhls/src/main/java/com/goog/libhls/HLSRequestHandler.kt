@@ -23,13 +23,7 @@ class HLSRequestHandler(uri: Uri, env: ProxyContext, val cacheManifest: Boolean,
 
     private val uriParser = HttpUriParser()
 
-    override fun processRequest(request: LocalRequest): Boolean {
-        val result = processRequestInner(request)
-        finishProcessRequest(request)
-        return result
-    }
-
-    private fun processRequestInner(request: LocalRequest): Boolean {
+    override fun onProcessRequest(request: LocalRequest): Boolean {
         if (request !is HLSLocalRequest) {
             return false
         }
@@ -96,7 +90,9 @@ class HLSRequestHandler(uri: Uri, env: ProxyContext, val cacheManifest: Boolean,
         if (response.code >= 400) {
             return listOf()
         }
-        return response.lines()
+        val str = response.lines()
+        response.dispose()
+        return str
     }
 
 }

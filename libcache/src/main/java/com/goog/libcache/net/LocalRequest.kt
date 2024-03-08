@@ -5,7 +5,9 @@ import com.goog.libcache.net.sockets.Socket2
 
 abstract class LocalRequest(val socket: Socket2, val uri: Uri, val preLoad: Boolean) {
 
-    fun releaseSocket() {
+    open fun dispose() {
+        socket.getOutputStream().flush()
         socket.release()
     }
+
 }

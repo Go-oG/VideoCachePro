@@ -10,13 +10,20 @@ import java.util.concurrent.ConcurrentHashMap
 ///代表一个可供下载的http资源片段
 open class DefaultSource(uri: Uri, env: ProxyContext) : Source(uri, env) {
     protected var stopFlag = false
-
     protected var sourceInfo: SourceInfo = env.sourceInfoProvider.getInfo(uri, env)
+    private var segmentSet = Collections.newSetFromMap(ConcurrentHashMap<SourceSegment, Boolean>())
 
-    private val segmentSet = Collections.newSetFromMap(ConcurrentHashMap<SourceSegment, Boolean>())
+    private val disposeListener = object : SourceDisposeListener {
+        override fun onDispose(segment: SourceSegment) {
+            segmentSet.remove(segment)
+        }
+    }
 
     override fun open(start: Long, end: Long): SourceSegment {
-        val segment = SourceSegment(context.netClient, uri, CloseRange(start, end))
+        if (stopFlag) {
+            throw IllegalStateException("Current Source has closed")
+        }
+        val segment = SourceSegment(context.netClient, uri, CloseRange(start, end), disposeListener)
         segmentSet.add(segment)
         segment.open()
         return segment
@@ -24,10 +31,16 @@ open class DefaultSource(uri: Uri, env: ProxyContext) : Source(uri, env) {
 
     override fun close() {
         stopFlag = true
-        for(item in segmentSet){
-            item.close()
+        val old = segmentSet
+        segmentSet = Collections.newSetFromMap(ConcurrentHashMap())
+        for (item in old) {
+            try {
+                item.close()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
-        segmentSet.clear()
+
     }
 
     override fun getInfo(): SourceInfo = sourceInfo

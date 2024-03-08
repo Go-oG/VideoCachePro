@@ -22,7 +22,20 @@ abstract class RequestHandler(val uri: Uri, val context: ProxyContext) {
         uiCacheListener = UiListenerHandler(uri, listenerList)
     }
 
-    abstract fun processRequest(request: LocalRequest): Boolean
+    fun processRequest(request: LocalRequest): Boolean {
+        val result = onProcessRequest(request)
+        if (result) {
+            onProcessRequestFinish(request)
+        }
+        return result
+    }
+
+    abstract fun onProcessRequest(request: LocalRequest): Boolean
+
+    protected open fun onProcessRequestFinish(request: LocalRequest) {
+        request.dispose()
+    }
+
 
     ///当前处理对象是否为一次性对象(即不用缓存该对象)
     abstract fun isOnceProcessor(): Boolean

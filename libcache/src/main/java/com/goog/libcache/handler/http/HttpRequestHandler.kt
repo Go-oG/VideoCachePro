@@ -8,6 +8,7 @@ import com.goog.libcache.PLogger
 import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.model.CloseRange
+import com.goog.libcache.source.SourceSegment
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
 import com.google.common.collect.Range
@@ -24,7 +25,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
 
     protected val clientsCount = AtomicInteger(0)
 
-    override fun processRequest(request: LocalRequest): Boolean {
+    override fun onProcessRequest(request: LocalRequest): Boolean {
         if (request !is HttpLocalRequest) {
             return false
         }
@@ -41,15 +42,12 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            finishProcessRequest(request)
         }
         return true
     }
 
-    @Synchronized
-    protected open fun finishProcessRequest(request: LocalRequest) {
-        onFinishProcessRequest(request)
+    override fun onProcessRequestFinish(request: LocalRequest) {
+        request.dispose()
     }
 
     protected open fun adjustRange(range: CloseRange): Range<Long> {
@@ -74,10 +72,8 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
     protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
-        PLogger.i("$tag responseByCacheSource() 调整后:$range\n响应头:$responseHeaders\n\n ")
         val total = cacheSource!!.read(out, range)
         PLogger.i("$tag cacheSource.read() Complete $total")
-
         out.flush()
     }
 
@@ -87,9 +83,9 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
         PLogger.i("$tag responseByOriginServer()\n调整后:$range\n响应头:\n$responseHeaders\r\n")
         val urlSource = context.obtainSource(uri)
-
+        var segment: SourceSegment? = null
         try {
-            val segment = urlSource.open(range.lowerClose(), range.upperClose())
+            segment = urlSource.open(range.lowerClose(), range.upperClose())
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var readBytes: Int
             while (true) {
@@ -102,6 +98,7 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
             }
             out.flush()
         } finally {
+            segment?.close()
             urlSource.close()
         }
     }
@@ -126,11 +123,6 @@ open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(
         cacheSource?.removeCacheListener()
         cacheSource?.shutdown()
         cacheSource = null
-    }
-
-    protected open fun onFinishProcessRequest(request: LocalRequest) {
-        request.socket.getOutputStream().flush()
-        request.releaseSocket()
     }
 
     //判断是否能够使用

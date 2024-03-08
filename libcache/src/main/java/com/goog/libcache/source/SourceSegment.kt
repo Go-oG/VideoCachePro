@@ -5,11 +5,22 @@ import com.goog.libcache.model.CloseRange
 import com.goog.libcache.net.client.NetClient
 import com.goog.libcache.net.Response
 import java.lang.IllegalArgumentException
+import java.util.UUID
 
-class SourceSegment(private val client: NetClient, private val uri: Uri, val range: CloseRange) {
+class SourceSegment(
+    private val client: NetClient,
+    private val uri: Uri,
+    val range: CloseRange,
+    val listener: SourceDisposeListener?) {
+    private var id = UUID.randomUUID().toString().replace("-", "")
     private var response: Response? = null
+    private var closed = false
 
     fun open() {
+        if (closed) {
+            throw IllegalStateException("current segment has closed")
+        }
+
         if (range.start < 0) {
             throw IllegalArgumentException("start must >0 current start:${range.start}")
         }
@@ -30,9 +41,26 @@ class SourceSegment(private val client: NetClient, private val uri: Uri, val ran
     }
 
     fun close() {
-        response?.dispose()
-        response = null
+        if (closed) {
+            return
+        }
+        closed = true
+        try {
+            response?.dispose()
+            response = null
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        listener?.onDispose(this)
+
     }
 
+    override fun equals(other: Any?): Boolean {
+        return other is SourceSegment && other.id == id
+    }
+
+    override fun hashCode(): Int {
+        return id.hashCode()
+    }
 
 }
