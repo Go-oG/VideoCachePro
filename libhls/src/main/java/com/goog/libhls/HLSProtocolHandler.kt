@@ -3,7 +3,7 @@ package com.goog.libhls
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.PLogger
-import com.goog.libcache.handler.ManifestRequestHandler
+import com.goog.libcache.protocols.ManifestProtocolHandler
 import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.uriparser.HttpUriParser
 import com.goog.libcache.utils.HttpUtil
@@ -14,8 +14,8 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 
 ///只适用于处理HLS清单文件索引列表内容(不能处理TS片段)
-class HLSRequestHandler(uri: Uri, env: ProxyContext, val cacheManifest: Boolean, val expiredInterval: Long) :
-    ManifestRequestHandler(uri, env) {
+class HLSProtocolHandler(uri: Uri, env: ProxyContext, val cacheManifest: Boolean, val expiredInterval: Long) :
+    ManifestProtocolHandler(uri, env) {
 
     companion object {
         private const val HLS_MIME = "application/x-mpegURL"

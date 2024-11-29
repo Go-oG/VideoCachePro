@@ -3,7 +3,7 @@ package com.goog.libcache.server
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.ProxyError
 import com.goog.libcache.PLogger
-import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.utils.IOUtil
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -13,7 +13,7 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
-open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestHandlerFactory>) :
+open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<ProtocolFactory>) :
     AbstractProxyCacheServer(env, factoryList) {
 
     companion object {
@@ -30,25 +30,17 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
 
     private var waitConnectionThread: Thread
 
-    // private var pinger: Pinger
-
     init {
         try {
-            ///设置本地监听端口并等待服务启动
             val inetAddress = InetAddress.getByName(PROXY_HOST)
             serverSocket = ServerSocket(0, env.socketMaxConnectCount, inetAddress)
             port = serverSocket.localPort
             env.port = port
-
             IgnoreHostProxySelector.install(PROXY_HOST, port)
-
             val startSignal = CountDownLatch(1)
             waitConnectionThread = Thread(ListenerRequestsRunnable(startSignal))
             waitConnectionThread.start()
             startSignal.await()
-
-            //  pinger = Pinger(PROXY_HOST, port, config)
-            //   LogUtil.i("Proxy cache server started. Is it alive? ${isAlive()}")
         } catch (e: IOException) {
             env.shutdown()
             throw IllegalStateException("Error starting local proxy server", e)
@@ -75,11 +67,7 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
         } catch (e: IOException) {
             livingFlag.set(false)
             context.notifyError(
-                ProxyError(
-                    ProxyError.ERROR_SHUTDOWN,
-                    "Error shutting down proxy server",
-                    error = e
-                )
+                ProxyError(ProxyError.ERROR_SHUTDOWN, "Error shutting down proxy server", error = e)
             )
         }
     }
@@ -94,13 +82,7 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<RequestH
             livingFlag.set(false)
         } catch (e: IOException) {
             livingFlag.set(false)
-            context.notifyError(
-                ProxyError(
-                    ProxyError.ERROR_WAIT_REQUEST,
-                    "Error during waiting connection",
-                    error = e
-                )
-            )
+            context.notifyError(ProxyError(ProxyError.ERROR_WAIT_REQUEST, "Error during waiting connection", error = e))
         }
     }
 

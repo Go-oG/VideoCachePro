@@ -30,6 +30,6 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.12.0")
-    api("com.google.guava:guava:33.0.0-android")
+    implementation("androidx.core:core-ktx:1.15.0")
+    api("com.google.guava:guava:33.3.1-android")
 }

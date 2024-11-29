@@ -3,11 +3,11 @@ package com.goog.libdash
 import android.net.Uri
 import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.handler.ManifestRequestHandler
+import com.goog.libcache.protocols.ManifestProtocolHandler
 import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.utils.HttpUtil
 
-class DashRequestHandler(uri: Uri, context: ProxyContext) : ManifestRequestHandler(uri, context) {
+class DashProtocolHandler(uri: Uri, context: ProxyContext) : ManifestProtocolHandler(uri, context) {
     companion object {
         private const val DASH_MIME = "application/dash+xml"
     }

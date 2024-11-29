@@ -1,4 +1,4 @@
-package com.goog.libcache.handler.http
+package com.goog.libcache.protocols.http
 
 import androidx.annotation.CallSuper
 import com.goog.libcache.ProxyContext

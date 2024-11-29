@@ -3,9 +3,9 @@ package com.goog.libhls
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.net.HttpLocalRequest
-import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.protocols.ProtocolHandler
 import com.goog.libcache.net.LocalRequest
-import com.goog.libcache.handler.http.HttpRequestHandlerFactory
+import com.goog.libcache.protocols.http.HttpRequestHandlerFactory
 import java.net.Socket
 
 class HLSRequestFactory(val cacheManifest: Boolean = true,
@@ -30,11 +30,11 @@ class HLSRequestFactory(val cacheManifest: Boolean = true,
         return HLSLocalRequest(result.socket, result.uri, result.method, result.range, result.headers)
     }
 
-    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
+    override fun obtainHandler(context: ProxyContext, request: LocalRequest): ProtocolHandler? {
         if (request !is HLSLocalRequest) {
             return null
         }
-        return HLSRequestHandler(request.uri, context, cacheManifest, expireInterval)
+        return HLSProtocolHandler(request.uri, context, cacheManifest, expireInterval)
     }
 
     private fun isM3u8Request(uri: Uri): Boolean {

@@ -1,4 +1,4 @@
-package com.goog.libcache.handler.http
+package com.goog.libcache.protocols.http
 
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.cache.Cache

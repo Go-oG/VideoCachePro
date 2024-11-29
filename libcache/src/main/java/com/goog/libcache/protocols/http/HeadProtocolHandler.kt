@@ -1,12 +1,12 @@
-package com.goog.libcache.handler.http
+package com.goog.libcache.protocols.http
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.net.LocalRequest
-import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.protocols.ProtocolHandler
 
-class HeadRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
+class HeadProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandler(uri, context) {
 
     override fun onProcessRequest(request: LocalRequest): Boolean {
         if (request !is HttpLocalRequest) {

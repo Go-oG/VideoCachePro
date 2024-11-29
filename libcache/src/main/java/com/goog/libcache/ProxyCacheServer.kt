@@ -3,8 +3,8 @@ package com.goog.libcache
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
-import com.goog.libcache.handler.http.HttpRequestHandlerFactory
-import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.protocols.http.HttpRequestHandlerFactory
+import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.cache.CacheFactory
 import com.goog.libcache.cache.DefaultCacheFactory
 import com.goog.libcache.net.client.NetClient
@@ -24,13 +24,14 @@ interface ProxyCacheServer {
 
     companion object {
         private var mContext: Context? = null
+
         fun init(context: Context) {
             mContext = context.applicationContext
         }
 
-        val context:Context
+        val context: Context
             get() {
-                if(mContext==null){
+                if (mContext == null) {
                     throw NullPointerException("You should call init method in Application onCreate")
                 }
                 return mContext!!
@@ -51,7 +52,7 @@ interface ProxyCacheServer {
 
     fun getClientsCount(): Int
 
-    fun preCacheSource(uri: Uri, preCacheSize: Long?):Boolean
+    fun preCacheSource(uri: Uri, preCacheSize: Long?): Boolean
 
     fun isCached(uri: Uri): Boolean {
         val file = getCacheFile(uri)
@@ -84,7 +85,7 @@ interface ProxyCacheServer {
         var errorListener: ErrorListener? = null
         var enableLog: Boolean = true
 
-        private val handlerFactoryList = mutableListOf<RequestHandlerFactory>()
+        private val handlerFactoryList = mutableListOf<ProtocolFactory>()
 
         fun build(): ProxyCacheServer {
             val ctx = context.applicationContext
@@ -97,23 +98,23 @@ interface ProxyCacheServer {
             PLogger.enable = enableLog
 
             val config = ProxyContext(
-                    ctx,
-                    maxReadErrorCount ?: 2,
-                    socketMaxConnectCount ?: 60,
-                    preCacheSize ?: (5 * MB),
-                    cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
-                    taskPool ?: TaskPool(),
-                    netClient ?: DefaultNetClient(),
-                    sourceInfoProvider ?: DefaultSourceInfoProvider(),
-                    sourceFactory ?: DefaultSourceFactory(),
-                    cacheFactory ?: DefaultCacheFactory(),
-                    errorListener
+                ctx,
+                maxReadErrorCount ?: 2,
+                socketMaxConnectCount ?: 60,
+                preCacheSize ?: (5 * MB),
+                cacheStrategy ?: CacheStrategy(obtainCacheRoot(ctx)),
+                taskPool ?: TaskPool(),
+                netClient ?: DefaultNetClient(),
+                sourceInfoProvider ?: DefaultSourceInfoProvider(),
+                sourceFactory ?: DefaultSourceFactory(),
+                cacheFactory ?: DefaultCacheFactory(),
+                errorListener
             )
             return DefaultProxyCacheServer(config, factoryList)
         }
 
-        fun addHandlerFactory(factory: RequestHandlerFactory): Builder {
-            handlerFactoryList.add(factory)
+        fun addProtocolFactory(factory: ProtocolFactory): Builder {
+            handlerFactoryList.add(0, factory)
             return this
         }
 

@@ -3,11 +3,11 @@ package com.goog.libcache.server
 import android.net.Uri
 import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.listeners.CacheListener
-import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.protocols.ProtocolHandler
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.PLogger
 import com.goog.libcache.net.HttpLocalRequest
-import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
@@ -16,34 +16,31 @@ import java.io.IOException
 import java.lang.Exception
 import java.util.concurrent.ConcurrentHashMap
 
-abstract class AbstractProxyCacheServer(val context: ProxyContext,
-    val factoryList: List<RequestHandlerFactory>) : ProxyCacheServer {
+abstract class AbstractProxyCacheServer(val context: ProxyContext, val factoryList: List<ProtocolFactory>) : ProxyCacheServer {
     protected val tag: String = this::class.java.simpleName
 
     private val lockObj = Object()
 
-    private val processorMap: MutableMap<Uri, RequestHandler> = ConcurrentHashMap()
+    private val processorMap: MutableMap<Uri, ProtocolHandler> = ConcurrentHashMap()
 
     fun dispatchRequest(env: ProxyContext, request: LocalRequest) {
         PLogger.i("$tag dispatchRequest() start $request")
-        val processor = processorMap[request.uri]
-        if (processor != null) {
-            PLogger.i("${processor::class.java.simpleName} processRequest()")
-            processor.processRequest(request)
-            return
-        }
-
-        for (factory in factoryList) {
-            val handler = factory.createRequestHandler(env, request) ?: continue
-            PLogger.i("$request By ${factory::class.java.simpleName} handle")
-            if (!handler.isOnceProcessor()) {
-                processorMap[request.uri] = handler
+        var handler = processorMap[request.uri]
+        if (handler == null) {
+            for (factory in factoryList) {
+                handler = factory.obtainHandler(env, request) ?: continue
+                if (!handler.isOnceProcessor()) {
+                    processorMap[request.uri] = handler
+                }
+                break
             }
-            PLogger.i("${handler::class.java.simpleName} processRequest()")
-            handler.processRequest(request)
+        }
+        if (handler == null) {
+            request.dispose()
             return
         }
-
+        PLogger.i("$tag dispatchRequest() by ${handler::class.java.simpleName} ")
+        handler.processRequest(request)
         request.dispose()
         throw NullPointerException("can not find RequestHandler")
     }
@@ -82,8 +79,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         context.taskPool.submitTask {
             try {
                 val range = CloseRange(0, cacheSize)
-                val localRequest =
-                    HttpLocalRequest(Socket2(null), uri, true, "GET", range, mapOf())
+                val localRequest = HttpLocalRequest(Socket2(null), uri, true, "GET", range, mapOf())
                 dispatchRequest(context, localRequest)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -192,7 +188,7 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext,
         }
     }
 
-    private fun getClients(url: Uri): RequestHandler? {
+    private fun getClients(url: Uri): ProtocolHandler? {
         return processorMap[url]
     }
 

@@ -1,11 +1,11 @@
-package com.goog.libcache.handler.http
+package com.goog.libcache.protocols.http
 
 import android.net.Uri
 import com.goog.libcache.FileProvider
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.net.HttpLocalRequest
-import com.goog.libcache.handler.RequestHandler
-import com.goog.libcache.handler.RequestHandlerFactory
+import com.goog.libcache.protocols.ProtocolHandler
+import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
@@ -15,7 +15,7 @@ import java.lang.IllegalStateException
 import java.net.Socket
 import java.util.regex.Pattern
 
-open class HttpRequestHandlerFactory : RequestHandlerFactory {
+open class HttpRequestHandlerFactory : ProtocolFactory {
     protected val tag: String = this::class.java.simpleName
     private val rangePattern = Pattern.compile("bytes=(\\d+)-(\\d*)")
 
@@ -59,14 +59,14 @@ open class HttpRequestHandlerFactory : RequestHandlerFactory {
         return HttpLocalRequest(Socket2(socket), uri, false, method, range, headers)
     }
 
-    override fun createRequestHandler(context: ProxyContext, request: LocalRequest): RequestHandler? {
+    override fun obtainHandler(context: ProxyContext, request: LocalRequest): ProtocolHandler? {
         if (request !is HttpLocalRequest) {
             return null
         }
         if (request.isHead()) {
-            return HeadRequestHandler(request.uri, context)
+            return HeadProtocolHandler(request.uri, context)
         }
-        return HttpRequestHandler(request.uri, context)
+        return HttpProtocolHandler(request.uri, context)
     }
 
     protected open fun isHttpRequest(string: String): Boolean {

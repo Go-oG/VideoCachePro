@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.db.SQLFactory
+import com.goog.libcache.utils.SQLUtil
 import com.goog.libcache.model.SourceInfo
 
 open class DefaultSourceInfoProvider : SourceInfoProvider {
@@ -12,7 +12,7 @@ open class DefaultSourceInfoProvider : SourceInfoProvider {
     override fun getInfo(url: Uri, env: ProxyContext): SourceInfo {
         var cursor: Cursor? = null
         var info: SourceInfo? = try {
-            cursor = SQLFactory.query(
+            cursor = SQLUtil.query(
                     TABLE,
                     ALL_COLUMNS, "$COLUMN_URL=?",
                     arrayOf(url.toString()), null, null, null
@@ -37,11 +37,11 @@ open class DefaultSourceInfoProvider : SourceInfoProvider {
         values.put(COLUMN_URL, sourceInfo.uri.toString())
         values.put(COLUMN_LENGTH, sourceInfo.length)
         values.put(COLUMN_MIME, sourceInfo.mime)
-        SQLFactory.insert(TABLE, values)
+        SQLUtil.insert(TABLE, values)
     }
 
     override fun deleteInfo(url: Uri) {
-        SQLFactory.delete(TABLE, "$COLUMN_URL=?", arrayOf(url.toString()))
+        SQLUtil.delete(TABLE, "$COLUMN_URL=?", arrayOf(url.toString()))
     }
 
     override fun release() {
@@ -70,7 +70,7 @@ open class DefaultSourceInfoProvider : SourceInfoProvider {
                 ");"
 
         init {
-            SQLFactory.executeSQL(CREATE_SQL)
+            SQLUtil.executeSQL(CREATE_SQL)
         }
     }
 }

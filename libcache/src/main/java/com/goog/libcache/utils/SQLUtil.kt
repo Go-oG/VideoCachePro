@@ -1,4 +1,4 @@
-package com.goog.libcache.db
+package com.goog.libcache.utils
 
 import android.content.ContentValues
 import android.content.Context
@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.goog.libcache.ProxyCacheServer
 
-object SQLFactory {
+object SQLUtil {
 
     private val helper: SQLHelper = SQLHelper(ProxyCacheServer.context)
 

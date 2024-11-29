@@ -1,4 +1,4 @@
-package com.goog.libcache.handler
+package com.goog.libcache.protocols
 
 import android.net.Uri
 import android.os.Handler
@@ -11,7 +11,7 @@ import com.goog.libcache.net.LocalRequest
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-abstract class RequestHandler(val uri: Uri, val context: ProxyContext) {
+abstract class ProtocolHandler(val uri: Uri, val context: ProxyContext) {
     protected val tag: String = this::class.java.simpleName
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()

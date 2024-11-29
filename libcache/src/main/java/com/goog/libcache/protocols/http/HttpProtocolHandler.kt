@@ -1,8 +1,8 @@
-package com.goog.libcache.handler.http
+package com.goog.libcache.protocols.http
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
-import com.goog.libcache.handler.RequestHandler
+import com.goog.libcache.protocols.ProtocolHandler
 import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.PLogger
 import com.goog.libcache.net.HttpLocalRequest
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
 ///缓存实现相关
-open class HttpRequestHandler(uri: Uri, context: ProxyContext) : RequestHandler(uri, context) {
+open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandler(uri, context) {
 
     @Volatile
     private var cacheSource: CacheSource? = null

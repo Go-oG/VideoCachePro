@@ -3,7 +3,7 @@ package com.goog.libhls
 import android.content.ContentValues
 import android.net.Uri
 import androidx.core.database.getStringOrNull
-import com.goog.libcache.db.SQLFactory
+import com.goog.libcache.utils.SQLUtil
 
 object HLSCacheHelper {
     private const val TABLE = "hls_manifest_cache"
@@ -24,11 +24,11 @@ object HLSCacheHelper {
             ");"
 
     init {
-        SQLFactory.executeSQL(CREATE_SQL)
+        SQLUtil.executeSQL(CREATE_SQL)
     }
 
     fun delete(uri: Uri) {
-        SQLFactory.executeSQL("delete from $TABLE where ${COLUMN_URL}=\"${uri.toString()}\"")
+        SQLUtil.executeSQL("delete from $TABLE where ${COLUMN_URL}=\"${uri.toString()}\"")
     }
 
     fun insert(info: HLSCacheInfo) {
@@ -37,12 +37,12 @@ object HLSCacheHelper {
         values.put(COLUMN_MIME, info.mime)
         values.put(COLUMN_PATH, info.cachePath)
         values.put(COLUMN_UPDATE_TIME, info.updateTime)
-        SQLFactory.insert(TABLE, values)
+        SQLUtil.insert(TABLE, values)
     }
 
     fun query(uri: Uri): HLSCacheInfo? {
         val cursor =
-            SQLFactory.query(TABLE, ALL_COLUMNS, "${COLUMN_URL}=?", arrayOf(uri.toString()), null,
+            SQLUtil.query(TABLE, ALL_COLUMNS, "${COLUMN_URL}=?", arrayOf(uri.toString()), null,
                     null, null) ?: return null
         var info: HLSCacheInfo? = null
         while (cursor.moveToNext()) {

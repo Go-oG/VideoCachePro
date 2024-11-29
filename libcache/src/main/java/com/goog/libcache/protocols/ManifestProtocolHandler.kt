@@ -1,15 +1,15 @@
-package com.goog.libcache.handler
+package com.goog.libcache.protocols
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.PLogger
-import com.goog.libcache.handler.http.HttpRequestHandler
+import com.goog.libcache.protocols.http.HttpProtocolHandler
 
 /**
  * 专门用于处理类似DASH、HLS等文本清单的Handler
  */
-abstract  class ManifestRequestHandler(url: Uri, env: ProxyContext) : HttpRequestHandler(url, env) {
+abstract  class ManifestProtocolHandler(url: Uri, env: ProxyContext) : HttpProtocolHandler(url, env) {
 
     override fun isOnceProcessor() = true
 

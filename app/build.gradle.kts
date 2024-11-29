@@ -34,18 +34,19 @@ android {
 
 dependencies {
 
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("com.google.android.material:material:1.11.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.0")
 
-    val version="1.3.0"
-    implementation("androidx.media3:media3-exoplayer:$version")
-    implementation("androidx.media3:media3-datasource-okhttp:$version")
-    implementation("androidx.media3:media3-exoplayer-dash:$version")
-    implementation("androidx.media3:media3-exoplayer-smoothstreaming:$version")
-    implementation("androidx.media3:media3-exoplayer-hls:$version")
-    implementation("androidx.media3:media3-ui:$version")
+    val version="2.19.1"
+
+    implementation("com.google.android.exoplayer:exoplayer-core:$version")
+    implementation("com.google.android.exoplayer:exoplayer-dash:$version")
+    implementation("com.google.android.exoplayer:exoplayer-hls:$version")
+    implementation("com.google.android.exoplayer:exoplayer-ui:$version")
+    implementation("com.google.android.exoplayer:extension-okhttp:$version")
+
 
     implementation(project(":libcache"))
     implementation(project(":libdash"))
@@ -53,7 +54,4 @@ dependencies {
     implementation(project(":libss"))
     implementation(project(":libokhttp"))
 
-    testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }

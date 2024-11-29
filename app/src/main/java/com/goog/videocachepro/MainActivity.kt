@@ -3,29 +3,23 @@ package com.goog.videocachepro
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSourceFactory
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.dash.DashMediaSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.ui.PlayerView
 import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.utils.MB
 import com.goog.libdash.DashRequestFactory
 import com.goog.libhls.HLSRequestFactory
 import com.goog.libokhttp.OkHttpNetClient
+import com.google.android.exoplayer2.ExoPlayer
+import com.google.android.exoplayer2.MediaItem
+import com.google.android.exoplayer2.Player
+import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource
+import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
+import com.google.android.exoplayer2.source.MediaSource
+import com.google.android.exoplayer2.source.dash.DashMediaSource
+import com.google.android.exoplayer2.upstream.DataSource
+import com.google.android.exoplayer2.upstream.DefaultHttpDataSource
 import okhttp3.OkHttpClient
-
 
 class MainActivity : AppCompatActivity() {
 
@@ -41,8 +35,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.dashBTN).setOnClickListener {
-           //playDash("https://living.video/MPD/test8.mpd")
-            playDash("http://dash.akamaized.net/dash264/TestCases/1a/qualcomm/1/MultiRate.mpd")
+            // playDash("https://dash.akamaized.net/dash264/TestCasesIOP33/adapatationSetSwitching/5/manifest.mpd")
+            playDash("https://dash.akamaized.net/dash264/TestCasesHD/2b/qualcomm/1/MultiResMPEG2.mpd")
         }
 
         findViewById<View>(R.id.perLoadBTN).setOnClickListener {
@@ -55,12 +49,10 @@ class MainActivity : AppCompatActivity() {
         initPlayer()
         initProxy()
 
-        MimeTypes.APPLICATION_M3U8
     }
 
     private lateinit var player: Player
 
-    @OptIn(UnstableApi::class)
     private fun initPlayer() {
         val client = OkHttpClient.Builder()
             .addNetworkInterceptor(NetIntercept())
@@ -77,8 +69,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        findViewById<PlayerView>(R.id.playerView).player = player
+        player.setVideoSurfaceView(findViewById(R.id.playerView))
+
     }
+
 
     private lateinit var proxyCacheServer: ProxyCacheServer
 
@@ -86,8 +80,8 @@ class MainActivity : AppCompatActivity() {
         ProxyCacheServer.init(applicationContext)
 
         val builder = ProxyCacheServer.Builder()
-            .addHandlerFactory(HLSRequestFactory())
-            .addHandlerFactory(DashRequestFactory())
+            .addProtocolFactory(HLSRequestFactory())
+            .addProtocolFactory(DashRequestFactory())
         builder.netClient = OkHttpNetClient()
         proxyCacheServer = builder.build()
     }
@@ -99,7 +93,7 @@ class MainActivity : AppCompatActivity() {
     private fun play(url: String) {
         val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
         val source = MediaItem.Builder()
-           // .setUri(proxyUrl)
+            // .setUri(proxyUrl)
             .setUri(url)
             .build()
         player.setMediaItem(source)
@@ -107,19 +101,18 @@ class MainActivity : AppCompatActivity() {
         player.playWhenReady = true
     }
 
-    @OptIn(UnstableApi::class) private fun playDash(url: String) {
+    private fun playDash(url: String) {
 //        val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
-//        val source = MediaItem.Builder()
-//            // .setUri(proxyUrl)
-//            .setUri(url)
-//            .build()
-
+        val source = MediaItem.Builder()
+            // .setUri(proxyUrl)
+            .setUri(url)
+            .build()
 
         val dataSourceFactory: DataSource.Factory = DefaultHttpDataSource.Factory()
         val mediaSource: MediaSource =
             DashMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(url))
         val player = ExoPlayer.Builder(this).build()
-        player.setMediaSource(mediaSource)
+        player.setMediaItem(source)
         player.prepare()
         player.playWhenReady = true
     }

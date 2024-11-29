@@ -22,14 +22,12 @@ class ProxyContext(
     val maxReadErrorCount: Int,
     val socketMaxConnectCount: Int,
     val preCacheSize: Long,
-
     val cacheStrategy: CacheStrategy,
     val taskPool: TaskPool,
     val netClient: NetClient,
     val sourceInfoProvider: SourceInfoProvider,
     val sourceFactory: SourceFactory,
     val cacheFactory: CacheFactory,
-
     val errorListener: ErrorListener?
 ) {
 
