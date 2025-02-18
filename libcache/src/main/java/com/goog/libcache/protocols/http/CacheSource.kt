@@ -7,12 +7,9 @@ import com.goog.libcache.listeners.CacheListener
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.source.Source
 import com.goog.libcache.PLogger
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.source.SourceSegment
-import com.goog.libcache.utils.isClosed
-import com.goog.libcache.utils.lowerClose
-import com.goog.libcache.utils.upperClose
-import com.google.common.collect.Range
 import java.io.OutputStream
 import java.util.Collections
 import java.util.concurrent.Callable
@@ -47,16 +44,16 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
     init {
         for (item in cache.getCachedRanges()) {
             pendingRangeSet.addRange(item)
-            val sub = item.upperClose() - item.lowerClose() + 1
+            val sub = item.end - item.start + 1
             cachedLen.addAndGet(sub)
         }
     }
 
-    open fun read(out: OutputStream, range: Range<Long>): Long {
+    open fun read(out: OutputStream, range: CloseRange): Long {
         loadSegmentSourceAsyncIfNeed(range)
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var totalLen = range.upperClose() - range.lowerClose() + 1
-        var readOffset = range.lowerClose()
+        var totalLen = range.end - range.start + 1
+        var readOffset = range.start
         while (!isStopped() && totalLen > 0) {
             val len = read(readOffset, buffer, buffer.size)
             if (len == -1) {
@@ -66,7 +63,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
             readOffset += len
             totalLen -= len
         }
-        return readOffset - range.lowerClose()
+        return readOffset - range.start
     }
 
     protected open fun read(readOffset: Long, buffer: ByteArray, length: Int): Int {
@@ -76,7 +73,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
         }
         e -= 1
 
-        while (!isStopped() && !cache.hasRange(readOffset, e)) {
+        while (!isStopped() && !cache.hasRange(CloseRange(readOffset, e))) {
             waitCacheDataAvailable()
             checkReadSourceErrorsCount()
         }
@@ -89,11 +86,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
     }
 
     @Synchronized
-    private fun loadSegmentSourceAsyncIfNeed(requestRange: Range<Long>) {
-        val range = if (requestRange.isClosed()) requestRange else Range.closed(
-            requestRange.lowerClose(),
-            requestRange.upperClose()
-        )
+    private fun loadSegmentSourceAsyncIfNeed(range: CloseRange) {
         if (pendingRangeSet.contains(range)) {
             PLogger.i("loadSegmentSourceAsyncIfNeed()${range} already exists")
             notifyNewCacheDataAvailable()
@@ -114,15 +107,15 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
         }
 
         for (item in ranges) {
-            val s = item.lowerClose()
-            val e = item.upperClose()
+            val s = item.start
+            val e = item.end
             if (e < s) {
                 PLogger.i("loadSegmentSourceAsyncIfNeed() 未知位置:$s..$e")
                 continue
             }
             PLogger.i("loadSegmentSourceAsyncIfNeed() submit task $item adjust:$s..${e}")
             pendingRangeSet.addClosed(s, e)
-            val task = ReadThread(Range.closed(s, e))
+            val task = ReadThread(CloseRange(s, e))
             threadSet.add(context.taskPool.submitTask(task))
         }
     }
@@ -156,13 +149,13 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
     }
 
     //异步读取资源
-    private fun readSourceAsync(range: Range<Long>) {
+    private fun readSourceAsync(range: CloseRange) {
         if (cache.hasRange(range) || stoppedFlag.get()) {
             notifyNewCacheDataAvailable()
             return
         }
-        val s = range.lowerClose()
-        var e = range.upperClose()
+        val s = range.start
+        var e = range.end
         if (e < s) {
             e = -1
         }
@@ -257,7 +250,7 @@ abstract class CacheSource(val context: ProxyContext, val cache: Cache, val sour
     }
 
 
-    private inner class ReadThread(private val range: Range<Long>) : Callable<Boolean> {
+    private inner class ReadThread(private val range: CloseRange) : Callable<Boolean> {
 
         private var cancelFlag = false
 

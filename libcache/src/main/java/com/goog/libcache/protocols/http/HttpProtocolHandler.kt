@@ -50,7 +50,7 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         request.dispose()
     }
 
-    protected open fun adjustRange(range: CloseRange): Range<Long> {
+    protected open fun adjustRange(range: CloseRange): CloseRange {
         val processor = cacheSource!!
         val sourceLength: Long = processor.source.length()
         val s = range.start
@@ -65,11 +65,11 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         if (e < 0) {
             throw IllegalStateException()
         }
-        return Range.closed(s, e)
+        return CloseRange(s, e)
     }
 
     ///通过CacheSource实现数据缓存和读取
-    protected fun responseByCacheSource(out: OutputStream, range: Range<Long>) {
+    protected fun responseByCacheSource(out: OutputStream, range: CloseRange) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
         val total = cacheSource!!.read(out, range)
@@ -78,14 +78,14 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
     }
 
     ///该方法为直接转发服务端数据(不做任何缓存)
-    protected fun responseByOriginServer(out: OutputStream, range: Range<Long>) {
+    protected fun responseByOriginServer(out: OutputStream, range: CloseRange) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
         PLogger.i("$tag responseByOriginServer()\n调整后:$range\n响应头:\n$responseHeaders\r\n")
         val urlSource = context.obtainSource(uri)
         var segment: SourceSegment? = null
         try {
-            segment = urlSource.open(range.lowerClose(), range.upperClose())
+            segment = urlSource.open(range.start, range.end)
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var readBytes: Int
             while (true) {
@@ -126,7 +126,7 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
     }
 
     //判断是否能够使用
-    protected fun canUseCache(request: LocalRequest, adjustRange: Range<Long>): Boolean {
+    protected fun canUseCache(request: LocalRequest, adjustRange: CloseRange): Boolean {
         val source = cacheSource?.source
         ///长度未知时不允许使用缓存
         if (source == null || source.length() <= 0) {
@@ -138,15 +138,15 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         return context.cacheStrategy.allowCache(source.getInfo())
     }
 
-    protected fun newResponseHeaders(range: Range<Long>): String {
-        if (range.lowerClose() !in 0..range.upperClose()) {
+    protected fun newResponseHeaders(range: CloseRange): String {
+        if (range.start !in 0..range.end) {
             throw IllegalStateException()
         }
         val processor = cacheSource!!
         val mime = processor.source.mime()
         val totalLength = processor.source.length()
 
-        return HttpUtil.buildResponseHeader(range.lowerClose(), range.upperClose(), totalLength, mime)
+        return HttpUtil.buildResponseHeader(range.start, range.end, totalLength, mime)
     }
 
     override fun isOnceProcessor() = false

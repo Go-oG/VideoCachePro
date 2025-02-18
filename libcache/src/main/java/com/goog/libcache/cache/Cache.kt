@@ -2,6 +2,7 @@ package com.goog.libcache.cache
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.model.CloseRange
 import com.google.common.collect.Range
 import java.io.File
 
@@ -13,13 +14,11 @@ abstract class Cache(val uri: Uri, val context: ProxyContext) {
 
     abstract fun flush()
 
-    abstract fun hasRange(range: Range<Long>): Boolean
+    abstract fun hasRange(range: CloseRange): Boolean
 
-    abstract fun hasRange(startClose: Long, endClose: Long): Boolean
+    abstract fun optRange(range: CloseRange, sourceLength: Long): List<CloseRange>
 
-    abstract fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>>
-
-    abstract fun getCachedRanges(): List<Range<Long>>
+    abstract fun getCachedRanges(): List<CloseRange>
 
     abstract fun getCacheFile(): File
 

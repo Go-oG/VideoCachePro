@@ -2,10 +2,9 @@ package com.goog.libcache.cache
 
 import android.net.Uri
 import com.goog.libcache.ProxyContext
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.RangeSet
 import com.goog.libcache.utils.md5
-import com.google.common.collect.Range
-
 open class RangeFile(val uri: Uri, val context: ProxyContext) {
 
     private val urlMD5 = uri.toString().md5()
@@ -49,7 +48,7 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
     }
 
     @Synchronized
-    fun getRanges(): List<Range<Long>> {
+    fun getRanges(): List<CloseRange> {
         return range.getRanges()
     }
 
@@ -57,11 +56,11 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
         return range.contains(offset)
     }
 
-    fun containsRange(range: Range<Long>): Boolean {
+    fun containsRange(range: CloseRange): Boolean {
         return this.range.contains(range)
     }
 
-    fun rangeContaining(offset: Long): Range<Long>? {
+    fun rangeContaining(offset: Long): CloseRange? {
         return range.getOffsetRange(offset)
     }
 

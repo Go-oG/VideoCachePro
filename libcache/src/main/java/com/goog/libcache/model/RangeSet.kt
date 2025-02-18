@@ -27,22 +27,22 @@ class RangeSet {
         treeRange.add(Range.closed(lower, upper).canonical(DiscreteDomain.longs()))
     }
 
-    fun addAll(ranges: Iterable<Range<Long>>) {
+    fun addAll(ranges: Iterable<CloseRange>) {
         for (item in ranges) {
-            treeRange.add(item.canonical(DiscreteDomain.longs()))
+            treeRange.add(item.toRange())
         }
     }
 
-    fun addRange(range: Range<Long>){
-        treeRange.add(range.canonical(DiscreteDomain.longs()))
+    fun addRange(range: CloseRange) {
+        treeRange.add(range.toRange())
     }
 
     fun remove(offset: Long) {
         treeRange.remove(Range.closed(offset, offset))
     }
 
-    fun removeRange(range: Range<Long>) {
-        treeRange.remove(range)
+    fun removeRange(range: CloseRange) {
+        treeRange.remove(range.toRange())
     }
 
     fun removeAll() {
@@ -53,26 +53,30 @@ class RangeSet {
         return treeRange.contains(offset)
     }
 
-    fun contains(range: Range<Long>): Boolean {
-        return treeRange.encloses(range)
+    fun contains(range: CloseRange): Boolean {
+        return treeRange.encloses(range.toRange())
     }
 
     fun isEmpty(): Boolean {
         return treeRange.isEmpty
     }
 
-    fun getOffsetRange(offset: Long): Range<Long>? {
-        return treeRange.rangeContaining(offset)
-    }
-
-    fun getRanges(): List<Range<Long>> {
-        return treeRange.asRanges().toMutableList().sortedBy {
-            it.lowerEndpoint()
+    fun getOffsetRange(offset: Long): CloseRange? {
+        val res = treeRange.rangeContaining(offset)
+        if (res == null) {
+            return null
         }
+        return CloseRange.fromRange(res)
     }
 
-    fun getRevertRanges(): List<Range<Long>> {
-        return treeRange.complement().asRanges().toMutableList().sortedBy { it.lowerEndpoint() }
+    fun getRanges(): List<CloseRange> {
+        return treeRange.asRanges().map { CloseRange.fromRange(it) }.toMutableList().sortedBy {
+                it.start
+            }
+    }
+
+    fun getRevertRanges(): List<CloseRange> {
+        return treeRange.complement().asRanges().map { CloseRange.fromRange(it) }.toMutableList().sortedBy { it.start }
     }
 
     override fun toString(): String {

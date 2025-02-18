@@ -3,11 +3,9 @@ package com.goog.libcache.cache
 import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.RangeSet
-import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.md5
-import com.goog.libcache.utils.upperClose
-import com.google.common.collect.Range
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -50,8 +48,7 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         }
         dataFile.seek(readOffset)
 
-        val end = range.upperClose()
-        val sub = end - readOffset + 1
+        val sub = range.end - readOffset + 1
         if (sub >= length) {
             return dataFile.read(buffer, 0, length)
         }
@@ -72,36 +69,31 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
         rangeInfo.flush()
     }
 
-    override fun hasRange(range: Range<Long>): Boolean {
-        return hasRange(range.lowerClose(), range.upperClose())
-    }
+    override fun hasRange(range: CloseRange): Boolean {
+        val s = rangeInfo.rangeContaining(range.start) ?: return false
+        return s.end >= range.end
 
-    override fun hasRange(startClose: Long, endClose: Long): Boolean {
-        val s = rangeInfo.rangeContaining(startClose) ?: return false
-        return s.upperClose() >= endClose
     }
 
     //调整优化数据区间
-    override fun optRange(range: Range<Long>, sourceLength: Long): List<Range<Long>> {
+    override fun optRange(range: CloseRange, sourceLength: Long): List<CloseRange> {
         val rangeList = rangeInfo.getRanges()
-        val s = range.lowerClose()
-        val e = range.upperClose()
+        val s = range.start
+        val e = range.end
 
         if (rangeList.isEmpty()) {
-            return listOf(Range.closed(s, e))
+            return listOf(range)
         }
         val tmpRange = RangeSet()
         tmpRange.addClosed(s, e)
 
         for (item in rangeList) {
-            val ss = item.lowerClose()
-            val ee = item.upperClose()
-            tmpRange.removeRange(Range.closed(ss, ee))
+            tmpRange.removeRange(item)
         }
         return tmpRange.getRanges().toList()
     }
 
-    override fun getCachedRanges(): List<Range<Long>> {
+    override fun getCachedRanges(): List<CloseRange> {
         return rangeInfo.getRanges()
     }
 
@@ -128,11 +120,11 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
             return
         }
         val first = ranges.first()
-        val s = first.lowerClose()
+        val s = first.start
         if (s != 0L) {
             return
         }
-        val e = first.upperClose() + 1
+        val e = first.end + 1
         if (e < sourceLength) {
             return
         }

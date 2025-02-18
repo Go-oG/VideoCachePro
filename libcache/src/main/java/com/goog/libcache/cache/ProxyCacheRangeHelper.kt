@@ -1,6 +1,7 @@
 package com.goog.libcache.cache
 
 import android.content.ContentValues
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.utils.SQLUtil
 import com.goog.libcache.utils.lowerClose
 import com.goog.libcache.utils.upperClose
@@ -32,14 +33,14 @@ class ProxyCacheRangeHelper {
         SQLUtil.executeSQL("delete from $TABLE where $COLUMN_URL=\"$url\"")
     }
 
-    fun insertAll(url: String, ranges: Iterable<Range<Long>>) {
+    fun insertAll(url: String, ranges: Iterable<CloseRange>) {
         val values = ContentValues()
         for (item in ranges) {
             try {
                 values.clear()
                 values.put(COLUMN_URL, url)
-                values.put(COLUMN_START, item.lowerClose())
-                values.put(COLUMN_END, item.upperClose())
+                values.put(COLUMN_START, item.start)
+                values.put(COLUMN_END, item.end)
                 SQLUtil.insert(TABLE, values)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -47,14 +48,14 @@ class ProxyCacheRangeHelper {
         }
     }
 
-    fun queryAll(url: String): List<Range<Long>> {
-        val list = mutableListOf<Range<Long>>()
+    fun queryAll(url: String): List<CloseRange> {
+        val list = mutableListOf<CloseRange>()
         val cursor =
             SQLUtil.query(TABLE, ALL_COLUMNS, "$COLUMN_URL=?", arrayOf(url), null, null, null) ?: return list
         while (cursor.moveToNext()) {
             val start = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_START))
             val end = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_END))
-            list.add(Range.closed(start, end))
+            list.add(CloseRange(start, end))
         }
         cursor.close()
         return list
