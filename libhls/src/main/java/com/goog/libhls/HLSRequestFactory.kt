@@ -8,8 +8,11 @@ import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.protocols.http.HttpRequestHandlerFactory
 import java.net.Socket
 
-class HLSRequestFactory(val cacheManifest: Boolean = true,
-    val expireInterval: Long = -1) : HttpRequestHandlerFactory() {
+class HLSRequestFactory(
+    val cacheManifest: Boolean = true,
+    val expireInterval: Long = -1,
+    val prefetchCount: Int = 3
+) : HttpRequestHandlerFactory() {
 
     override fun obtainProxyUrl(context: ProxyContext,rawUri: Uri, port: Int,allowUseCache:Boolean): Uri? {
         if (isM3u8Request(rawUri)) {
@@ -34,7 +37,7 @@ class HLSRequestFactory(val cacheManifest: Boolean = true,
         if (request !is HLSLocalRequest) {
             return null
         }
-        return HLSProtocolHandler(request.uri, context, cacheManifest, expireInterval)
+        return HLSProtocolHandler(request.uri, context, cacheManifest, expireInterval, prefetchCount)
     }
 
     private fun isM3u8Request(uri: Uri): Boolean {

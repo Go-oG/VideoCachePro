@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.goog.libm3u8"
+    namespace = "com.goog.libhls"
     compileSdk = 36
 
     defaultConfig {
@@ -38,4 +38,8 @@ dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
     implementation("androidx.core:core-ktx:1.15.0")
     compileOnly(project(":libcache"))
+
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }

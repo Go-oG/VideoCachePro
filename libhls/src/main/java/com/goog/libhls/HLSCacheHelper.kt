@@ -6,18 +6,16 @@ import androidx.core.database.getStringOrNull
 import com.goog.libcache.utils.SQLUtil
 
 object HLSCacheHelper {
-    private const val TABLE = "hls_manifest_cache"
-    private const val COLUMN_ID = "_id"
+    private const val TABLE = "vp_hls_manifest_cache"
     private const val COLUMN_URL = "url"
     private const val COLUMN_MIME = "mime"
     private const val COLUMN_PATH = "file_path"
     private const val COLUMN_UPDATE_TIME = "data_update_time"
 
-    private val ALL_COLUMNS = arrayOf(COLUMN_ID, COLUMN_URL, COLUMN_MIME, COLUMN_PATH, COLUMN_UPDATE_TIME)
+    private val ALL_COLUMNS = arrayOf(COLUMN_URL, COLUMN_MIME, COLUMN_PATH, COLUMN_UPDATE_TIME)
 
     private const val CREATE_SQL = "CREATE TABLE IF NOT EXISTS " + TABLE + " (" +
-            COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
-            COLUMN_URL + " TEXT NOT NULL," +
+            COLUMN_URL + " TEXT NOT NULL PRIMARY KEY," +
             COLUMN_MIME + " TEXT," +
             COLUMN_PATH + " TEXT NOT NULL," +
             COLUMN_UPDATE_TIME + " TIMESTAMP NOT NULL" +
@@ -32,6 +30,7 @@ object HLSCacheHelper {
     }
 
     fun insert(info: HLSCacheInfo) {
+        delete(info.uri)
         val values = ContentValues()
         values.put(COLUMN_URL, info.uri.toString())
         values.put(COLUMN_MIME, info.mime)
