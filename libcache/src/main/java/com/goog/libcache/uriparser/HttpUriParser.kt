@@ -24,6 +24,7 @@ open class HttpUriParser : UriParser {
 
 
         val builder = originUri.buildUpon()
+            .scheme("http")
             .encodedAuthority("127.0.0.1:$port")
             .appendQueryParameter(key, URLEncoder.encode(originUri.authority, "utf-8"))
             .appendQueryParameter(schemeKey, URLEncoder.encode(originUri.scheme, "utf-8"))

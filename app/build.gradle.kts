@@ -52,11 +52,9 @@ dependencies {
     implementation("com.google.android.exoplayer:exoplayer-ui:$version")
     implementation("com.google.android.exoplayer:extension-okhttp:$version")
 
-
     implementation(project(":libcache"))
     implementation(project(":libdash"))
     implementation(project(":libhls"))
-    implementation(project(":libss"))
     implementation(project(":libokhttp"))
 
 }

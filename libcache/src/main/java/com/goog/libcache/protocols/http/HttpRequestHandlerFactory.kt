@@ -6,8 +6,10 @@ import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.protocols.ProtocolHandler
 import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.net.LocalRequest
+import com.goog.libcache.net.TunnelRequest
 import com.goog.libcache.net.sockets.Socket2
 import com.goog.libcache.model.CloseRange
+import com.goog.libcache.protocols.TunnelHandler
 import com.goog.libcache.uriparser.HttpUriParser
 import java.lang.IllegalArgumentException
 import java.lang.IllegalStateException
@@ -34,6 +36,12 @@ open class HttpRequestHandlerFactory : ProtocolFactory {
     override fun parseSocketRequest(socket: Socket,lines:List<String>,body:ByteArray): LocalRequest? {
         if(lines.isEmpty()){return null}
         val first=lines.first()
+
+        // Handle CONNECT method (HTTPS tunneling)
+        if (first.startsWith("CONNECT", ignoreCase = true)) {
+            return parseConnectRequest(socket, first, body)
+        }
+
         if(!isHttpRequest(first)){
             return null
         }
@@ -52,6 +60,9 @@ open class HttpRequestHandlerFactory : ProtocolFactory {
     }
 
     override fun obtainHandler(context: ProxyContext, request: LocalRequest): ProtocolHandler? {
+        if (request is TunnelRequest) {
+            return TunnelHandler(request.uri, context)
+        }
         if (request !is HttpLocalRequest) {
             return null
         }
@@ -59,6 +70,17 @@ open class HttpRequestHandlerFactory : ProtocolFactory {
             return HeadProtocolHandler(request.uri, context)
         }
         return HttpProtocolHandler(request.uri, context)
+    }
+
+    private fun parseConnectRequest(socket: Socket, firstLine: String, body: ByteArray): TunnelRequest? {
+        // Format: CONNECT host:port HTTP/1.1
+        val parts = firstLine.split(" ")
+        if (parts.size < 2) return null
+        val hostPort = parts[1].split(":")
+        if (hostPort.size != 2) return null
+        val host = hostPort[0]
+        val port = hostPort[1].toIntOrNull() ?: 443
+        return TunnelRequest(Socket2(socket), host, port, ByteArray(0))
     }
 
     protected open fun isHttpRequest(string: String): Boolean {

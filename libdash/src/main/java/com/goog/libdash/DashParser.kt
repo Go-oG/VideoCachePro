@@ -22,10 +22,14 @@ object DashParser {
     private val uriParser = HttpUriParser.DEFAULT
 
     fun convert(port: Int, rawUri: Uri, content: String): String {
-        val root = convertToDashNode(content)
+        val root = convertToDashNode(content) ?: return ""
+        PLogger.i("[DashParser] parseTree: root=${root.name}, childrenCount=${root.children.size}")
+        for (child in root.children) {
+            PLogger.i("[DashParser]   child: ${child.name}, children=${child.children.size}")
+        }
         val rawPreUrl = findPre(rawUri)
 
-        val representationList = findAllRepresentation(root)
+        val representationList = findNodesByTag(root, "Representation")
         ///将所有representation节点下的所有BaseUrl节点值都先替换为绝对地址
         for (node in representationList) {
             val baseUrlNode = node.getChildByTag("BaseURL")
@@ -37,7 +41,7 @@ object DashParser {
             baseUrlNode.value = mergeUrl(rawPreUrl, urlPreList, url)
         }
         ///将所有SegmentTemplate节点都先替换为绝对地址
-        val templateList = findAllSegmentTemplate(root)
+        val templateList = findNodesByTag(root, "SegmentTemplate")
         for (node in templateList) {
             val preList = findParentUrlList(node)
             val initNode = node.getAttribute("initialization")
@@ -106,7 +110,9 @@ object DashParser {
         val writer = StringWriter()
         val serializer = xmlParserFactory.newSerializer()
         serializer.setOutput(writer)
+        serializer.startDocument("UTF-8", null)
         root.fill(serializer)
+        serializer.endDocument()
         serializer.flush()
         writer.flush()
         return writer.toString()
@@ -134,8 +140,8 @@ object DashParser {
 
         val parameterMap = mutableMapOf<String, String?>()
 
-        val tmpUri = if (url.startsWith("..")) {
-            Uri.parse("http://127.0.0.1:8080/${url.substring(2)}")
+        val tmpUri = if (url.startsWith("../")) {
+            Uri.parse("http://127.0.0.1:8080/${url.removePrefix("../")}")
         } else {
             if (url.startsWith("/")) {
                 Uri.parse("http://127.0.0.1:8080$url")
@@ -232,108 +238,74 @@ object DashParser {
         return urlList.reversed()
     }
 
-    private fun findAllRepresentation(root: DashNode): MutableList<DashNode> {
+    private fun findNodesByTag(root: DashNode, tagName: String): MutableList<DashNode> {
         val list = mutableListOf<DashNode>()
-        var tmpList = mutableListOf(root)
-        var nextList = mutableListOf<DashNode>()
-        while (tmpList.isNotEmpty()) {
-            for (item in tmpList) {
-                for (item2 in item.children) {
-                    if (item2.name.equals("Representation", ignoreCase = true)) {
-                        list.add(item2)
+        var currentLevel = mutableListOf(root)
+        var nextLevel = mutableListOf<DashNode>()
+        while (currentLevel.isNotEmpty()) {
+            for (item in currentLevel) {
+                for (child in item.children) {
+                    if (child.name.equals(tagName, ignoreCase = true)) {
+                        list.add(child)
                     } else {
-                        nextList.add(item2)
+                        nextLevel.add(child)
                     }
                 }
             }
-            tmpList = nextList
-            nextList = mutableListOf()
+            currentLevel = nextLevel
+            nextLevel = mutableListOf()
         }
         return list
     }
 
-    private fun findAllSegmentTemplate(root: DashNode): MutableList<DashNode> {
-        val list = mutableListOf<DashNode>()
-        var tmpList = mutableListOf(root)
-
-        var nextList = mutableListOf<DashNode>()
-
-        while (tmpList.isNotEmpty()) {
-            for (item in tmpList) {
-                for (item2 in item.children) {
-                    if (item2.name.equals("SegmentTemplate", ignoreCase = true)) {
-                        list.add(item2)
-                    } else {
-                        nextList.add(item2)
-                    }
-                }
-            }
-            tmpList = nextList
-            nextList = mutableListOf()
-        }
-
-        return list
-    }
-
-    private fun convertToDashNode(content: String): DashNode {
+    private fun convertToDashNode(content: String): DashNode? {
+        if (content.isBlank()) return null
         val xpp = xmlParserFactory.newPullParser()
-        val ins = ByteArrayInputStream(content.toByteArray())
-        xpp.setInput(ins, null)
+        return ByteArrayInputStream(content.toByteArray()).use { ins ->
+            xpp.setInput(ins, null)
 
-        val parentList = mutableListOf<DashNode>()
-        var root: DashNode? = null
-        var eventType = xpp.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            when (eventType) {
-                XmlPullParser.START_TAG -> {
-                    val parent = parentList.lastOrNull()
-                    val node = DashNode()
-                    parent?.children?.add(node)
-                    parentList.add(node)
-                    if (root == null) {
-                        root = node
+            val parentList = mutableListOf<DashNode>()
+            var root: DashNode? = null
+            var eventType = xpp.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                when (eventType) {
+                    XmlPullParser.START_TAG -> {
+                        val parent = parentList.lastOrNull()
+                        val node = DashNode()
+                        parent?.children?.add(node)
+                        parentList.add(node)
+                        if (root == null) {
+                            root = node
+                        }
+                        node.parent = parent
+                        node.name = xpp.name
+                        node.nameSpace = xpp.namespace
+                        val c = xpp.attributeCount
+                        for (i in 0 until c) {
+                            val name = xpp.getAttributeName(i)
+                            val value = xpp.getAttributeValue(i)
+                            val ns = xpp.getAttributeNamespace(i)
+                            node.attributes.add(Attribute(ns, name, value))
+                        }
                     }
-                    node.parent = parent
-                    node.name = xpp.name
-                    node.nameSpace = xpp.namespace
-                    val c = xpp.attributeCount
-                    for (i in 0 until c) {
-                        val name = xpp.getAttributeName(i)
-                        val value = xpp.getAttributeValue(i)
-                        val ns = xpp.getAttributeNamespace(i)
-                        node.attributes.add(Attribute(ns, name, value))
+
+                    XmlPullParser.TEXT -> {
+                        val node: String? = xpp.text
+                        val last = parentList.lastOrNull()
+                        if (last != null && last.value == null) {
+                            last.value = node
+                        }
+                    }
+
+                    XmlPullParser.END_TAG -> {
+                        parentList.removeLastOrNull()
                     }
                 }
-
-                XmlPullParser.TEXT -> {
-                    val node: String? = xpp.text
-                    val last = parentList.lastOrNull()
-                    if (last != null && last.value == null) {
-                        last.value = node
-                    }
-                }
-
-                XmlPullParser.END_TAG -> {
-                    parentList.removeLastOrNull()
-                }
+                xpp.next()
+                eventType = xpp.eventType
             }
-            xpp.next()
-            eventType = xpp.eventType
+            root
         }
-        return root!!
     }
-
-    private fun isStartTag(xpp: XmlPullParser): Boolean {
-        return xpp.eventType == XmlPullParser.START_TAG
-    }
-
-    private fun isEndTag(xpp: XmlPullParser): Boolean {
-        return xpp.eventType == XmlPullParser.END_TAG
-    }
-
-    private fun isEndMPDTag(xpp: XmlPullParser): Boolean {
-        return xpp.eventType == XmlPullParser.END_TAG && xpp.name.equals("MPD", ignoreCase = true)
-    }
-
 
 }

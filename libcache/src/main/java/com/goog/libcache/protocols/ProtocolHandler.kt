@@ -16,11 +16,7 @@ abstract class ProtocolHandler(val uri: Uri, val context: ProxyContext) {
 
     private val listenerList = CopyOnWriteArrayList<CacheListener>()
 
-    protected val uiCacheListener: CacheListener
-
-    init {
-        uiCacheListener = UiListenerHandler(uri, listenerList)
-    }
+    protected val uiCacheListener: CacheListener = UiListenerHandler(uri, listenerList)
 
     fun processRequest(request: LocalRequest): Boolean {
         val result = onProcessRequest(request)

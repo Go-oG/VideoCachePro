@@ -2,6 +2,7 @@ package com.goog.libcache.net
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import kotlin.text.Charsets
 
 open class Response(val code: Int, val headers: Map<String, String>, val body: ResponseBody) {
 
@@ -31,36 +32,12 @@ open class Response(val code: Int, val headers: Map<String, String>, val body: R
         }
 
     open fun string(): String {
-        val content = StringBuilder()
-        for (item in lines()) {
-            content.append(item).append("\n")
-        }
-        return content.toString()
+        val ins = body.inputStream ?: return ""
+        return ins.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     open fun lines(): List<String> {
-        val ins = body.inputStream ?: return listOf()
-        val reader = ins.bufferedReader(Charsets.UTF_8)
-        val list = mutableListOf<String>()
-        try {
-            while (true) {
-                val line = reader.readLine()
-                if (line.isNullOrBlank()) {
-                    break
-                }
-                list.add(line)
-            }
-        } finally {
-            try {
-                reader.close()
-            } catch (_: Exception) {
-            }
-            try {
-                ins.close()
-            } catch (_: Exception) {
-            }
-        }
-        return list
+        return string().lines().filter { it.isNotBlank() }
     }
 
     open fun convert(): String {

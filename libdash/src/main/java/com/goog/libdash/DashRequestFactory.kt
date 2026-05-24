@@ -8,16 +8,20 @@ import com.goog.libcache.net.LocalRequest
 import com.goog.libcache.protocols.http.HttpRequestHandlerFactory
 import java.net.Socket
 
-class DashRequestFactory : HttpRequestHandlerFactory() {
+class DashRequestFactory(
+    val cacheManifest: Boolean = true,
+    val expireInterval: Long = -1,
+    val prefetchCount: Int = 3
+) : HttpRequestHandlerFactory() {
 
-    override fun obtainProxyUrl(context: ProxyContext,rawUri: Uri, port: Int,allowUseCache:Boolean): Uri? {
+    override fun obtainProxyUrl(context: ProxyContext, rawUri: Uri, port: Int, allowUseCache: Boolean): Uri? {
         if (isDashRequest(rawUri)) {
-            return super.obtainProxyUrl(context,rawUri, port,allowUseCache)
+            return super.obtainProxyUrl(context, rawUri, port, allowUseCache)
         }
         return null
     }
 
-    override fun parseSocketRequest(socket: Socket, lines:List<String>,body:ByteArray): LocalRequest? {
+    override fun parseSocketRequest(socket: Socket, lines: List<String>, body: ByteArray): LocalRequest? {
         val result = super.parseSocketRequest(socket, lines, body)
         if (result !is HttpLocalRequest) {
             return null
@@ -25,14 +29,14 @@ class DashRequestFactory : HttpRequestHandlerFactory() {
         if (!isDashRequest(result.uri)) {
             return null
         }
-        return DashLocalRequest(result.socket, result.uri, result.method, result.range,  result.headers);
+        return DashLocalRequest(result.socket, result.uri, result.method, result.range, result.headers)
     }
 
     override fun obtainHandler(context: ProxyContext, request: LocalRequest): ProtocolHandler? {
         if (request !is DashLocalRequest) {
             return null
         }
-        return DashProtocolHandler(request.uri, context)
+        return DashProtocolHandler(request.uri, context, cacheManifest, expireInterval, prefetchCount)
     }
 
     private fun isDashRequest(uri: Uri): Boolean {

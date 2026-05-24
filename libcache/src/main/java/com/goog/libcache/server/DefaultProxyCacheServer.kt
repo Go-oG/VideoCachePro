@@ -1,8 +1,8 @@
 package com.goog.libcache.server
 
+import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.ProxyError
-import com.goog.libcache.PLogger
 import com.goog.libcache.protocols.ProtocolFactory
 import com.goog.libcache.utils.IOUtil
 import java.io.ByteArrayOutputStream
@@ -10,6 +10,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -19,8 +20,6 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<Protocol
     companion object {
         private const val PROXY_HOST = "127.0.0.1"
     }
-
-    private val clientsLock = Object()
 
     private var serverSocket: ServerSocket
 
@@ -66,9 +65,7 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<Protocol
             }
         } catch (e: IOException) {
             livingFlag.set(false)
-            context.notifyError(
-                ProxyError(ProxyError.ERROR_SHUTDOWN, "Error shutting down proxy server", error = e)
-            )
+            context.notifyError(ProxyError(ProxyError.ERROR_SHUTDOWN, "Error shutting down proxy server", error = e))
         }
     }
 
@@ -89,7 +86,13 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<Protocol
     private fun processSocket(socket: Socket) {
         PLogger.i("$tag start parse raw socket data")
         val pair = readRawRequestData(socket)
-        PLogger.i("\r\n$tag raw Socket request:\r\n${String(pair.first)}\r\n   ")
+        val rawBytes = pair.first
+
+        if (isPrintableHttpData(rawBytes)) {
+            PLogger.i("\r\n$tag raw Socket request:\r\n${String(rawBytes, StandardCharsets.UTF_8)}\r\n   ")
+        } else {
+            PLogger.i("$tag raw Socket request (binary, ${rawBytes.size} bytes): ${rawBytes.toHexString(64)}")
+        }
 
         for (factory in factoryList) {
             val request = factory.parseSocketRequest(socket, pair.second, pair.first) ?: continue
@@ -99,51 +102,76 @@ open class DefaultProxyCacheServer(env: ProxyContext, factoryList: List<Protocol
         }
     }
 
-    protected open fun readRawRequestData(socket: Socket): Pair<ByteArray, List<String>> {
-        //Method 1
-//        val array = readDataFromSocket(socket)
-//        val lines = IOUtil.linesFromByteArray(array)
-//        return Pair(array, lines)
+    private fun isTlsClientHello(data: ByteArray): Boolean {
+        return data.size >= 3 && data[0] == 0x16.toByte() && data[1] == 0x03.toByte()
+    }
 
-        //Method 2
-        val lines = IOUtil.toLines(socket.getInputStream())
-        val body = IOUtil.linesToByteArray(lines)
-        return Pair(body, lines)
+
+    private fun isPrintableHttpData(data: ByteArray): Boolean {
+        if (data.size < 4) return false
+        for (i in 0 until minOf(data.size, 64)) {
+            val b = data[i].toInt() and 0xFF
+            if (b < 0x20 && b != '\r'.code && b != '\n'.code && b != '\t'.code) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun ByteArray.toHexString(maxLen: Int = size): String {
+        val end = minOf(size, maxLen)
+        val sb = StringBuilder(end * 3)
+        for (i in 0 until end) {
+            val hex = (this[i].toInt() and 0xFF).toString(16).padStart(2, '0')
+            sb.append(hex)
+            if (i < end - 1) sb.append(' ')
+        }
+        if (end < size) sb.append(" ...")
+        return sb.toString()
+    }
+
+    protected open fun readRawRequestData(socket: Socket): Pair<ByteArray, List<String>> {
+        val array = readDataFromSocket(socket)
+        val lines = IOUtil.linesFromByteArray(array)
+        return Pair(array, lines)
     }
 
     private fun readDataFromSocket(socket: Socket): ByteArray {
         val ins = socket.getInputStream()
-        val buff = ByteArray(4096)
-        var bytesRead: Int
         val bao = ByteArrayOutputStream()
+        val buff = ByteArray(4096)
+
+        var bytesRead = ins.read(buff, 0, buff.size)
+        if (bytesRead == -1) return ByteArray(0)
+        bao.write(buff, 0, bytesRead)
+
+        // HTTP: continue reading until \r\n\r\n
         while (true) {
-            if (ins.available() <= 0) {
-                break
+            val data = bao.toByteArray()
+            if (data.size >= 4) {
+                val len = data.size
+                if (data[len - 4] == '\r'.code.toByte() && data[len - 3] == '\n'.code.toByte() && data[len - 2] == '\r'.code.toByte() && data[len - 1] == '\n'.code.toByte()) {
+                    break
+                }
             }
+            if (data.size > 65536) break
             bytesRead = ins.read(buff, 0, buff.size)
-            if (bytesRead == -1) {
-                break
-            }
+            if (bytesRead == -1) break
             bao.write(buff, 0, bytesRead)
         }
         return bao.toByteArray()
     }
 
-    ///用于监听本地客户端连接
-    private inner class ListenerRequestsRunnable(private val startSignal: CountDownLatch) :
-        Runnable {
+    private inner class ListenerRequestsRunnable(private val startSignal: CountDownLatch) : Runnable {
         override fun run() {
             startSignal.countDown()
             waitForRequest()
         }
     }
 
-    ///处理客户端的请求
     private inner class SocketProcessorRunnable(private val socket: Socket) : Runnable {
         override fun run() {
             processSocket(socket)
         }
     }
-
-
 }

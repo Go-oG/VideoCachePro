@@ -36,8 +36,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.dashBTN).setOnClickListener {
-            // playDash("https://dash.akamaized.net/dash264/TestCasesIOP33/adapatationSetSwitching/5/manifest.mpd")
-            playDash("https://dash.akamaized.net/dash264/TestCasesHD/2b/qualcomm/1/MultiResMPEG2.mpd")
+            val url =
+                "https://dash.akamaized.net/dashif/ad-insertion-testcase1/batch5/real/b/ad-insertion-testcase1.mpd"
+            playDash(url)
         }
 
         findViewById<View>(R.id.perLoadBTN).setOnClickListener {
@@ -52,7 +53,7 @@ class MainActivity : AppCompatActivity() {
 
     }
 
-    private lateinit var player: Player
+    private lateinit var player: ExoPlayer
 
     private fun initPlayer() {
         val client = OkHttpClient.Builder()
@@ -69,7 +70,7 @@ class MainActivity : AppCompatActivity() {
                 PLogger.i("onMediaItemTransition() ${mediaItem?.localConfiguration?.uri}.")
             }
         })
-        findViewById<PlayerView>(R.id.playerView).player=player
+        findViewById<PlayerView>(R.id.playerView).player = player
 
     }
 
@@ -79,8 +80,9 @@ class MainActivity : AppCompatActivity() {
         ProxyCacheServer.init(applicationContext)
 
         val builder = ProxyCacheServer.Builder()
-            .addProtocolFactory(HLSRequestFactory())
             .addProtocolFactory(DashRequestFactory())
+            .addProtocolFactory(HLSRequestFactory())
+
         builder.netClient = OkHttpNetClient()
         proxyCacheServer = builder.build()
     }
@@ -101,17 +103,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun playDash(url: String) {
         val proxyUrl = proxyCacheServer.getProxyUrl(url.toUri())
-        val source = MediaItem.Builder()
-            .setUri(proxyUrl)
-            .setUri(url)
-            .build()
-
         val dataSourceFactory: DataSource.Factory = DefaultHttpDataSource.Factory()
         val mediaSource: MediaSource =
-            DashMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(url))
-
-        val player = ExoPlayer.Builder(this).build()
-        player.setMediaItem(source)
+            DashMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(proxyUrl))
+        player.setMediaSource(mediaSource)
         player.prepare()
         player.playWhenReady = true
     }

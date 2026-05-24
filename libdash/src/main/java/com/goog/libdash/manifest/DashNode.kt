@@ -1,11 +1,8 @@
 package com.goog.libdash.manifest
 
 import org.xmlpull.v1.XmlSerializer
-import java.lang.IllegalStateException
-import java.util.UUID
 
 class DashNode {
-    val id = UUID.randomUUID().toString().replace("-", "")
     var name: String = ""
     var nameSpace: String? = null
     var value: String? = null
@@ -43,26 +40,20 @@ class DashNode {
         }
     }
 
-    fun isSegmentTemplateNode(): Boolean {
-        return name.equals("SegmentTemplate", ignoreCase = true)
-    }
-
-    fun isBaseUrlNode(): Boolean {
-        return name.equals("BaseURL", ignoreCase = true)
-    }
-
-
-    override fun equals(other: Any?): Boolean {
-        return other is DashNode && other.id == id
-    }
-
-    override fun hashCode(): Int {
-        return id.hashCode()
-    }
-
     override fun toString(): String {
         val builder = StringBuilder()
-        builder.append("<$name>")
+        builder.append("<$name")
+        for (attr in attributes) {
+            builder.append(" ${attr.name}=\"${attr.value}\"")
+        }
+        if (children.isEmpty() && value.isNullOrBlank()) {
+            builder.append("/>")
+            return builder.toString()
+        }
+        builder.append(">")
+        if (!value.isNullOrBlank()) {
+            builder.append(value)
+        }
         for (item in children) {
             builder.append("\n$item")
         }
