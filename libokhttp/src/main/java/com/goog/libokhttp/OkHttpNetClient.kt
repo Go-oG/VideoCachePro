@@ -2,10 +2,10 @@ package com.goog.libokhttp
 
 import android.net.Uri
 import com.goog.libcache.model.CloseRange
-import com.goog.libcache.net.client.DefaultNetClient
-import com.goog.libcache.net.client.HeaderInjector
 import com.goog.libcache.net.Response
 import com.goog.libcache.net.ResponseBody
+import com.goog.libcache.net.client.DefaultNetClient
+import com.goog.libcache.net.client.HeaderInjector
 import com.goog.libcache.utils.HttpUtil
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -67,7 +67,7 @@ open class OkHttpNetClient(client: OkHttpClient? = null, headerInjector: HeaderI
             }
             builder.post(bodyBuilder.build())
         }
-        val call = client.newCall(builder.get().build())
+        val call = client.newCall(builder.build())
         val response = call.execute()
         return convert(response)
     }
@@ -76,12 +76,20 @@ open class OkHttpNetClient(client: OkHttpClient? = null, headerInjector: HeaderI
         val body = response.body
         val mimeType = response.headers["Content-Type"] ?: ""
         val contentLength = (response.headers["Content-Length"] ?: "-1").toLongOrNull() ?: -1
-        val resultBody: ResponseBody = if (body != null) {
-            ResponseBody(mimeType, contentLength, body.byteStream())
-        } else {
-            ResponseBody(mimeType, contentLength, null)
-        }
-        return Response(response.code, response.headers.toMap(), resultBody)
+        val resultBody = ResponseBody(mimeType, contentLength, body.byteStream())
+        return OkHttpResponse(response, response.code, response.headers.toMap(), resultBody)
     }
 
+    private class OkHttpResponse(
+        private val rawResponse: okhttp3.Response,
+        code: Int,
+        headers: Map<String, String>,
+        body: ResponseBody
+    ) : Response(code, headers, body) {
+
+        override fun dispose() {
+            super.dispose()
+            rawResponse.close()
+        }
+    }
 }
