@@ -159,7 +159,7 @@ open class CacheStrategy(
             if (oldFile == null) {
                 oldFile = item
             } else {
-                if (item.lastModified() < oldFile.length()) {
+                if (item.lastModified() < oldFile.lastModified()) {
                     oldFile = item
                 }
             }

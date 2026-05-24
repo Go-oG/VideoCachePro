@@ -42,7 +42,6 @@ abstract class AbstractProxyCacheServer(val context: ProxyContext, val factoryLi
         PLogger.i("$tag dispatchRequest() by ${handler::class.java.simpleName} ")
         handler.processRequest(request)
         request.dispose()
-        throw NullPointerException("can not find RequestHandler")
     }
 
     override fun getProxyUrl(uri: Uri, allowUseCached: Boolean): Uri {

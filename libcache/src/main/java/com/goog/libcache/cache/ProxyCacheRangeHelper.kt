@@ -10,18 +10,17 @@ import com.google.common.collect.Range
 class ProxyCacheRangeHelper {
 
     companion object {
-        private const val TABLE = "cacherange"
-        private const val COLUMN_ID = "uid"
-        private const val COLUMN_URL = "url"
-        private const val COLUMN_START = "startPos"
-        private const val COLUMN_END = "endPos"
-        private val ALL_COLUMNS = arrayOf(COLUMN_ID, COLUMN_URL, COLUMN_START, COLUMN_END)
+        private const val TABLE = "vp_cache_range"
+        private const val COLUMN_URL = "source_url"
+        private const val COLUMN_START = "start_pos"
+        private const val COLUMN_END = "end_pos"
+        private val ALL_COLUMNS = arrayOf(COLUMN_URL, COLUMN_START, COLUMN_END)
 
         private const val CREATE_SQL_RANGE = "CREATE TABLE IF NOT EXISTS $TABLE (" +
-                "$COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
                 "$COLUMN_URL TEXT NOT NULL," +
                 "$COLUMN_START INTEGER NOT NULL," +
-                "$COLUMN_END INTEGER NOT NULL" +
+                "$COLUMN_END INTEGER NOT NULL," +
+                "PRIMARY KEY ($COLUMN_URL, $COLUMN_START, $COLUMN_END)" +
                 ");"
 
         init {
@@ -30,7 +29,7 @@ class ProxyCacheRangeHelper {
     }
 
     fun deleteAll(url: String) {
-        SQLUtil.executeSQL("delete from $TABLE where $COLUMN_URL=\"$url\"")
+        SQLUtil.delete(TABLE, "$COLUMN_URL=?", arrayOf(url))
     }
 
     fun insertAll(url: String, ranges: Iterable<CloseRange>) {

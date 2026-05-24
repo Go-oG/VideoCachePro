@@ -1,19 +1,15 @@
 package com.goog.libcache.protocols.http
 
 import android.net.Uri
-import com.goog.libcache.ProxyContext
-import com.goog.libcache.protocols.ProtocolHandler
-import com.goog.libcache.utils.HttpUtil
 import com.goog.libcache.PLogger
+import com.goog.libcache.ProxyContext
+import com.goog.libcache.model.CloseRange
 import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.net.LocalRequest
-import com.goog.libcache.model.CloseRange
+import com.goog.libcache.protocols.ProtocolHandler
 import com.goog.libcache.source.SourceSegment
-import com.goog.libcache.utils.lowerClose
-import com.goog.libcache.utils.upperClose
-import com.google.common.collect.Range
+import com.goog.libcache.utils.HttpUtil
 import java.io.OutputStream
-import java.lang.IllegalStateException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
@@ -31,6 +27,8 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         }
         PLogger.i("$tag Process Request() 调整前:$request\n")
         createCacheSourceIfNeed()
+        // 关闭旧 source 以中断正在阻塞的网络 I/O，为新 seek 位置腾出线程
+        cacheSource?.resetForNewRequest()
         clientsCount.incrementAndGet()
         try {
             val adjustRange = adjustRange(request.range)
@@ -59,11 +57,11 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         if (e <= s) {
             e = s + context.getSegmentMaxSize(processor.source.getInfo())
         }
-        if (sourceLength in s..<e) {
+        if (sourceLength > 0 && sourceLength in s..<e) {
             e = sourceLength - 1
         }
         if (e < 0) {
-            throw IllegalStateException()
+            e = s + context.getSegmentMaxSize(processor.source.getInfo())
         }
         return CloseRange(s, e)
     }
@@ -72,22 +70,27 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
     protected fun responseByCacheSource(out: OutputStream, range: CloseRange) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
+        out.flush()
         val total = cacheSource!!.read(out, range)
         PLogger.i("$tag cacheSource.read() Complete $total")
         out.flush()
     }
 
-    ///该方法为直接转发服务端数据(不做任何缓存)
+    ///该方法为直接转发服务端数据(同时做缓存)
     protected fun responseByOriginServer(out: OutputStream, range: CloseRange) {
         val responseHeaders = newResponseHeaders(range)
         out.write(responseHeaders.toByteArray(charset("UTF-8")))
         PLogger.i("$tag responseByOriginServer()\n调整后:$range\n响应头:\n$responseHeaders\r\n")
         val urlSource = context.obtainSource(uri)
+        val shouldCache = cacheSource?.source?.getInfo()?.let {
+            context.cacheStrategy.allowCache(it)
+        } ?: false
         var segment: SourceSegment? = null
         try {
             segment = urlSource.open(range.start, range.end)
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var readBytes: Int
+            var writeOffset = range.start
             while (true) {
                 readBytes = segment.read(buffer)
                 if (readBytes == -1) {
@@ -95,8 +98,26 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
                 }
                 out.write(buffer, 0, readBytes)
                 out.flush()
+                // 同时写入缓存（遵循缓存策略）
+                if (shouldCache) {
+                    try {
+                        cacheSource?.cache?.write(writeOffset, buffer, 0, readBytes)
+                    } catch (_: Exception) {
+                    }
+                }
+                writeOffset += readBytes
             }
             out.flush()
+            // 下载完成后尝试标记缓存完成
+            if (shouldCache) {
+                try {
+                    cacheSource?.let { cs ->
+                        cs.cache.flush()
+                        cs.tryComplete()
+                    }
+                } catch (_: Exception) {
+                }
+            }
         } finally {
             segment?.close()
             urlSource.close()
@@ -125,17 +146,19 @@ open class HttpProtocolHandler(uri: Uri, context: ProxyContext) : ProtocolHandle
         cacheSource = null
     }
 
-    //判断是否能够使用
+    //判断是否能够使用缓存响应
     protected fun canUseCache(request: LocalRequest, adjustRange: CloseRange): Boolean {
-        val source = cacheSource?.source
-        ///长度未知时不允许使用缓存
-        if (source == null || source.length() <= 0) {
-            return false
-        }
+        val cs = cacheSource ?: return false
         if (request.preLoad) {
             return true
         }
-        return context.cacheStrategy.allowCache(source.getInfo())
+        if (!context.cacheStrategy.allowCache(cs.source.getInfo())) {
+            return false
+        }
+        // 检查请求的 range 是否与已缓存数据有交集，无缓存时走 origin-first 降低首帧延迟
+        return cs.cache.getCachedRanges().any { cr ->
+            cr.start <= adjustRange.end && cr.end >= adjustRange.start
+        }
     }
 
     protected fun newResponseHeaders(range: CloseRange): String {

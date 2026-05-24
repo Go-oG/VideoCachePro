@@ -10,7 +10,7 @@ class CloseRange(val start: Long, val end: Long) {
             var left = range.lowerEndpoint()
             var right = range.upperEndpoint()
             if (range.lowerBoundType() == BoundType.OPEN) {
-                left + 1
+                left += 1
             }
             if (range.upperBoundType() == BoundType.OPEN) {
                 right -= 1

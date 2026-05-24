@@ -4,6 +4,7 @@ import android.net.Uri
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CloseRange
 import com.goog.libcache.model.RangeSet
+import com.goog.libcache.utils.SQLUtil
 import com.goog.libcache.utils.md5
 open class RangeFile(val uri: Uri, val context: ProxyContext) {
 
@@ -26,8 +27,10 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
 
     @Synchronized
     fun flush() {
-        helper.deleteAll(urlMD5)
-        helper.insertAll(urlMD5, getRanges())
+        SQLUtil.runInTransaction {
+            helper.deleteAll(urlMD5)
+            helper.insertAll(urlMD5, getRanges())
+        }
     }
 
     fun addOpen(start: Long, end: Long) {
@@ -52,14 +55,17 @@ open class RangeFile(val uri: Uri, val context: ProxyContext) {
         return range.getRanges()
     }
 
+    @Synchronized
     fun contains(offset: Long): Boolean {
         return range.contains(offset)
     }
 
+    @Synchronized
     fun containsRange(range: CloseRange): Boolean {
         return this.range.contains(range)
     }
 
+    @Synchronized
     fun rangeContaining(offset: Long): CloseRange? {
         return range.getOffsetRange(offset)
     }

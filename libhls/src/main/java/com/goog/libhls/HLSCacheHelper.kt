@@ -28,7 +28,7 @@ object HLSCacheHelper {
     }
 
     fun delete(uri: Uri) {
-        SQLUtil.executeSQL("delete from $TABLE where ${COLUMN_URL}=\"${uri.toString()}\"")
+        SQLUtil.delete(TABLE, "$COLUMN_URL=?", arrayOf(uri.toString()))
     }
 
     fun insert(info: HLSCacheInfo) {

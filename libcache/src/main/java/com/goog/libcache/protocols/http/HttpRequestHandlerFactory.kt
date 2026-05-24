@@ -1,7 +1,6 @@
 package com.goog.libcache.protocols.http
 
 import android.net.Uri
-import com.goog.libcache.FileProvider
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.net.HttpLocalRequest
 import com.goog.libcache.protocols.ProtocolHandler
@@ -22,13 +21,6 @@ open class HttpRequestHandlerFactory : ProtocolFactory {
     protected val uriParser = HttpUriParser()
 
     override fun obtainProxyUrl(context: ProxyContext, rawUri: Uri, port: Int, allowUseCache: Boolean): Uri? {
-        if (allowUseCache && allowUseLocalUriWhenBuildProxyUri(rawUri)) {
-            val file = context.cacheStrategy.generateCacheFile(rawUri)
-            if (file.exists() && file.isFile) {
-                return FileProvider.fileToUri2(context.context, file)
-            }
-        }
-
         val scheme = rawUri.scheme
         if (scheme.isNullOrBlank()) {
             return null
@@ -138,6 +130,6 @@ open class HttpRequestHandlerFactory : ProtocolFactory {
 
     ///当构建代理地址时是否对当前Uri禁用本地缓存Uri
     ///从而必须达成使用代理地理来完成数据传输
-    protected open fun allowUseLocalUriWhenBuildProxyUri(rawUri: Uri): Boolean = true
+    protected open fun allowUseLocalUriWhenBuildProxyUri(rawUri: Uri): Boolean = false
 
 }

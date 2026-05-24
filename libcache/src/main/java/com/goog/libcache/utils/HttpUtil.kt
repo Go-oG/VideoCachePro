@@ -31,10 +31,9 @@ object HttpUtil {
         }
         val builder = StringBuilder()
 
-        var pair = true
-        if (start == 0L && (end + 1) >= total && total > 0) {
+        val isFullContent = start == 0L && total > 0 && end + 1 >= total
+        if (isFullContent) {
             builder.append("HTTP/1.1 200 OK\r\n")
-            pair = false
         } else {
             builder.append("HTTP/1.1 206 Partial Content\r\n")
         }
@@ -43,29 +42,25 @@ object HttpUtil {
             builder.append("Content-Type: $mime\r\n")
         }
         builder.append("Accept-Ranges: bytes\r\n")
+
         if (end >= start) {
-            var ee = end
-            if (total in 1..ee) {
-                ee = total - 1
-            }
-            var len = ee - start + 1
+            val responseEnd: Long
+            val contentLength: Long
 
-            if (ee == total - 1) {
-                ee = total
-                len = ee - start
+            if (total > 0 && end >= total - 1) {
+                responseEnd = total - 1
+                contentLength = total - start
+            } else {
+                responseEnd = end
+                contentLength = end - start + 1
             }
 
-            builder.append("Content-Length: ").append(len).append("\r\n")
-            if (pair) {
-                if (total > 0) {
-                    builder.append("Content-Range: bytes ").append("$start-$ee/$total\r\n")
-                } else {
-                    builder.append("Content-Range: bytes ").append("$start-$ee/*\r\n")
-                }
+            builder.append("Content-Length: $contentLength\r\n")
+            if (!isFullContent) {
+                val totalStr = if (total > 0) "$total" else "*"
+                builder.append("Content-Range: bytes $start-$responseEnd/$totalStr\r\n")
             }
         }
-
-
 
         builder.append("\r\n")
         return builder.toString()

@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import com.goog.libcache.ProxyCacheServer
 
 object SQLUtil {
@@ -17,7 +18,7 @@ object SQLUtil {
 
     fun query(table: String, columns: Array<String>, selection: String?,
         selectionArgs: Array<String>?, groupBy: String?, having: String?,
-        orderBy: String?): Cursor? {
+        orderBy: String?): Cursor {
         return helper.readableDatabase.query(table, columns, selection, selectionArgs, groupBy, having, orderBy)
     }
 
@@ -33,14 +34,26 @@ object SQLUtil {
         helper.writableDatabase.execSQL(sql)
     }
 
+    fun runInTransaction(block: () -> Unit) {
+        val db = helper.writableDatabase
+        db.transaction {
+            try {
+                block()
+            } finally {
+            }
+        }
+    }
 
-    private class SQLHelper(c: Context) : SQLiteOpenHelper(c, "vproxydb", null, 1) {
+
+    private class SQLHelper(c: Context) : SQLiteOpenHelper(c, "vproxydb", null, 2) {
 
         override fun onCreate(db: SQLiteDatabase?) {
         }
 
         override fun onUpgrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {
-            throw IllegalStateException("Should not be called. There is no any migration")
+            if (oldVersion < 2) {
+                db?.execSQL("DROP TABLE IF EXISTS cacherange")
+            }
         }
 
     }

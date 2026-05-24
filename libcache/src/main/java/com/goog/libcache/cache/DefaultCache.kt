@@ -1,6 +1,7 @@
 package com.goog.libcache.cache
 
 import android.net.Uri
+import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyContext
 import com.goog.libcache.model.CacheException
 import com.goog.libcache.model.CloseRange
@@ -23,18 +24,32 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
     private val rangeInfo: RangeFile
 
     init {
-        file = context.obtainCachedFile(uri)
+        val completedFile = context.obtainCachedFile(uri)
         rangeInfo = RangeFile(uri, context)
 
-        dataFile = if (file.exists() && file.length() > 0) {
-            RandomAccessFile(file, "r")
+        if (completedFile.exists() && completedFile.length() > 0) {
+            file = completedFile
+            dataFile = RandomAccessFile(file, "r")
         } else {
-            val tmpName = "${file.name.md5()}$POSTFIX"
-            file = File(file.parentFile, tmpName)
-            if (!file.exists()) {
-                file.createNewFile()
+            val tmpName = "${completedFile.name.md5()}$POSTFIX"
+            val tmpFile = File(completedFile.parentFile, tmpName)
+            val hasExistingData = tmpFile.exists() && tmpFile.length() > 0
+            file = tmpFile
+            if (!tmpFile.exists()) {
+                tmpFile.createNewFile()
             }
-            RandomAccessFile(file, "rw")
+            dataFile = RandomAccessFile(file, "rw")
+            // 如果复用上次会话的临时文件,跳到文件末尾继续写
+            if (hasExistingData) {
+                val existingRanges = rangeInfo.getRanges()
+                if (existingRanges.isEmpty()) {
+                    // 文件存在但 range 数据丢失，状态不一致，清空重新开始
+                    PLogger.w("Temp file exists but no range data, truncating $tmpFile")
+                    dataFile.setLength(0)
+                } else {
+                    dataFile.seek(file.length())
+                }
+            }
         }
     }
 
@@ -58,7 +73,8 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
     @Synchronized
     override fun write(writeOffset: Long, buffer: ByteArray, offset: Int, length: Int) {
         if (isCompleted()) {
-            throw CacheException("Error append cache: cache file $file is completed!")
+            PLogger.i("Error append cache: cache file $file is completed!")
+            return
         }
         dataFile.seek(writeOffset)
         dataFile.write(buffer, offset, length)
@@ -116,16 +132,21 @@ open class DefaultCache(uri: Uri, context: ProxyContext) : Cache(uri, context) {
             return
         }
         val ranges = rangeInfo.getRanges().toList()
-        if (ranges.size != 1) {
+        if (ranges.isEmpty()) {
             return
         }
-        val first = ranges.first()
-        val s = first.start
-        if (s != 0L) {
+        if (ranges.first().start != 0L) {
             return
         }
-        val e = first.end + 1
-        if (e < sourceLength) {
+        // 检查所有区间是否有间隙，防止不完整文件被标记为完成
+        var coveredEnd = -1L
+        for (r in ranges) {
+            if (r.start > coveredEnd + 1 && coveredEnd >= 0) {
+                return
+            }
+            coveredEnd = maxOf(coveredEnd, r.end)
+        }
+        if (coveredEnd + 1 < sourceLength) {
             return
         }
 

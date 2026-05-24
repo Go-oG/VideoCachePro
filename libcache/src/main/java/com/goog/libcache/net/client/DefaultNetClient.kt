@@ -10,6 +10,11 @@ import java.net.URL
 
 open class DefaultNetClient(protected val headerInjector: HeaderInjector? = null) : NetClient {
 
+    companion object {
+        private const val CONNECT_TIMEOUT = 15000
+        private const val READ_TIMEOUT = 30000
+    }
+
     override fun getRequest(uri: Uri, range: CloseRange?, headers: Map<String, String>?): Response {
         val url = URL(uri.toString())
         val con = url.openConnection() as HttpURLConnection
@@ -17,6 +22,8 @@ open class DefaultNetClient(protected val headerInjector: HeaderInjector? = null
         con.doOutput = true
         con.useCaches = false
         con.requestMethod = "GET"
+        con.connectTimeout = CONNECT_TIMEOUT
+        con.readTimeout = READ_TIMEOUT
         val tmpHeader = mergeHeaders(uri, headers)
         tmpHeader?.forEach {
             con.setRequestProperty(it.key, it.value)
@@ -35,6 +42,8 @@ open class DefaultNetClient(protected val headerInjector: HeaderInjector? = null
         con.doOutput = true
         con.useCaches = false
         con.requestMethod = "HEAD"
+        con.connectTimeout = CONNECT_TIMEOUT
+        con.readTimeout = READ_TIMEOUT
         val tmpHeader = mergeHeaders(uri, headers)
         tmpHeader?.forEach {
             con.setRequestProperty(it.key, it.value)
@@ -50,6 +59,8 @@ open class DefaultNetClient(protected val headerInjector: HeaderInjector? = null
         con.doOutput = true
         con.useCaches = false
         con.requestMethod = "POST"
+        con.connectTimeout = CONNECT_TIMEOUT
+        con.readTimeout = READ_TIMEOUT
         val tmpHeader = mergeHeaders(uri, headers)
         tmpHeader?.forEach {
             con.setRequestProperty(it.key, it.value)

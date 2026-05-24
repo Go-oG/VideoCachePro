@@ -1,9 +1,9 @@
 package com.goog.videocachepro
 
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import com.goog.libcache.PLogger
 import com.goog.libcache.ProxyCacheServer
 import com.goog.libcache.utils.MB
@@ -17,6 +17,7 @@ import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource
 import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
 import com.google.android.exoplayer2.source.MediaSource
 import com.google.android.exoplayer2.source.dash.DashMediaSource
+import com.google.android.exoplayer2.ui.PlayerView
 import com.google.android.exoplayer2.upstream.DataSource
 import com.google.android.exoplayer2.upstream.DefaultHttpDataSource
 import okhttp3.OkHttpClient
@@ -40,7 +41,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.perLoadBTN).setOnClickListener {
-            val uri = Uri.parse("http://demo-videos.qnsdk.com/only-video-1080p-60fps.m4s")
+            val uri = "http://demo-videos.qnsdk.com/only-video-1080p-60fps.m4s".toUri()
             proxyCacheServer.preCacheSource(uri, 15 * MB)
         }
 
@@ -68,11 +69,9 @@ class MainActivity : AppCompatActivity() {
                 PLogger.i("onMediaItemTransition() ${mediaItem?.localConfiguration?.uri}.")
             }
         })
-
-        player.setVideoSurfaceView(findViewById(R.id.playerView))
+        findViewById<PlayerView>(R.id.playerView).player=player
 
     }
-
 
     private lateinit var proxyCacheServer: ProxyCacheServer
 
@@ -91,10 +90,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun play(url: String) {
-        val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
+        val proxyUrl = proxyCacheServer.getProxyUrl(url.toUri())
         val source = MediaItem.Builder()
-            // .setUri(proxyUrl)
-            .setUri(url)
+            .setUri(proxyUrl)
             .build()
         player.setMediaItem(source)
         player.prepare()
@@ -102,15 +100,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playDash(url: String) {
-//        val proxyUrl = proxyCacheServer.getProxyUrl(Uri.parse(url))
+        val proxyUrl = proxyCacheServer.getProxyUrl(url.toUri())
         val source = MediaItem.Builder()
-            // .setUri(proxyUrl)
+            .setUri(proxyUrl)
             .setUri(url)
             .build()
 
         val dataSourceFactory: DataSource.Factory = DefaultHttpDataSource.Factory()
         val mediaSource: MediaSource =
             DashMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(url))
+
         val player = ExoPlayer.Builder(this).build()
         player.setMediaItem(source)
         player.prepare()
